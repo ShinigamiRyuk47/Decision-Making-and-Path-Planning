@@ -1,0 +1,14 @@
+[
+{
+  "directory": "/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/build",
+  "command": "/usr/bin/g++ -DMAPS_DIR=\"\\\"/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/maps\\\"\" -DOUTPUT_DIR=\"\\\"/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/output\\\"\" -I\"/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/include\" -g -std=gnu++14 -o CMakeFiles/run_test.dir/src/planner.cpp.o -c \"/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/src/planner.cpp\"",
+  "file": "/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/src/planner.cpp",
+  "output": "CMakeFiles/run_test.dir/src/planner.cpp.o"
+},
+{
+  "directory": "/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/build",
+  "command": "/usr/bin/g++ -DMAPS_DIR=\"\\\"/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/maps\\\"\" -DOUTPUT_DIR=\"\\\"/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/output\\\"\" -I\"/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/include\" -g -std=gnu++14 -o CMakeFiles/run_test.dir/src/runtest.cpp.o -c \"/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/src/runtest.cpp\"",
+  "file": "/home/aditya/Desktop/Path Planning/16782_HW1_fall24_v1/16782-HW1/code/src/runtest.cpp",
+  "output": "CMakeFiles/run_test.dir/src/runtest.cpp.o"
+}
+]
