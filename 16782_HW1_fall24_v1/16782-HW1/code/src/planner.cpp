@@ -37,11 +37,31 @@ int cost(int new_x, int new_y, int curr_x, int curr_y)
     }
 }
 
-double heuristic(int x1, int y1, int x2, int y2)
+double heuristic_dist(int x1, int y1, int x2, int y2)
 {
     // Euclidean distance
-    return sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
+    // return sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
+
+    return sqrt(2) * MIN(abs(x1 - x2), abs(y1 - y2)) + MAX(abs(x1 - x2), abs(y1 - y2)) - MIN(abs(x1 - x2), abs(y1 - y2));
 }
+
+double velocity_adjusted_heuristic(int x1, int y1, int x2, int y2, int robot_velocity, int target_velocity, int curr_time, int target_steps, int *target_traj)
+{
+    // Predict future position of the target
+    int future_time = MIN(curr_time + 1, target_steps - 1);
+    int target_future_x = target_traj[future_time];
+    int target_future_y = target_traj[future_time + target_steps];
+
+    // Euclidean distance to the future position
+    double distance = sqrt(2) * MIN(abs(x1 - target_future_x), abs(y1 - target_future_y)) + 
+                      MAX(abs(x1 - target_future_x), abs(y1 - target_future_y)) - 
+                      MIN(abs(x1 - target_future_x), abs(y1 - target_future_y));
+
+    // Adjust the heuristic based on the relative velocities
+    double velocity_ratio = (double)robot_velocity / target_velocity;
+    return distance / velocity_ratio; // Penalty for slower robot
+}
+
 
 void reconstruct_path(Node *current, int *action_ptr)
 {
@@ -89,8 +109,15 @@ void planner(
     int dY[NUMOFDIRS] = {-1, 0, 1, -1, 1, -1, 0, 1};
 
     // For final goal
+    // int look_ahead = 451;
     int goalposeX = target_traj[target_steps - 1];
     int goalposeY = target_traj[target_steps - 1 + target_steps];
+
+    // int goalposeX = target_traj[MIN(target_steps - 1 + look_ahead, 2 * target_steps - 1)];
+    // int goalposeY = target_traj[MIN(target_steps - 1 + look_ahead + target_steps, 2 * target_steps - 1)];
+
+    // int goalposeX = targetposeX;
+    // int goalposeY = targetposeY;
 
     // Priority queue for open list
     std::priority_queue<Node *, std::vector<Node *>, CompareNode> open_list;
@@ -100,7 +127,7 @@ void planner(
     std::unordered_map<std::pair<int, int>, double, pair_hash> g_map;
 
     // Create start node
-    Node *start = new Node(robotposeX, robotposeY, 0, heuristic(robotposeX, robotposeY, goalposeX, goalposeY));
+    Node *start = new Node(robotposeX, robotposeY, 0, heuristic_dist(robotposeX, robotposeY, goalposeX, goalposeY));
     open_list.push(start);
     open_map[std::make_pair(robotposeX, robotposeY)] = start;
     g_map[std::make_pair(robotposeX, robotposeY)] = 0;
@@ -147,7 +174,8 @@ void planner(
                     else
                     {
                         // Create a new node for the neighbor
-                        Node *neighbor = new Node(new_x, new_y, g_new, heuristic(new_x, new_y, goalposeX, goalposeY), current);
+                        // Node *neighbor = new Node(new_x, new_y, g_new, heuristic_dist(new_x, new_y, goalposeX, goalposeY), current);
+                        Node *neighbor = new Node(new_x, new_y, g_new, velocity_adjusted_heuristic(new_x, new_y, goalposeX, goalposeY, 1, 1, curr_time, target_steps, target_traj), current);
                         open_list.push(neighbor);
                         open_map[std::make_pair(new_x, new_y)] = neighbor;
                         g_map[std::make_pair(new_x, new_y)] = g_new;

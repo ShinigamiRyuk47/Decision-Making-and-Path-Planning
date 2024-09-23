@@ -33,7 +33,7 @@ struct CompareNode
 };
 
 // Heuiristic function
-double heuristic(int x1, int y1, int x2, int y2);
+double heuristic_dist(int x1, int y1, int x2, int y2);
 
 void reconstruct_path(Node *current, int *action_ptr);
 
