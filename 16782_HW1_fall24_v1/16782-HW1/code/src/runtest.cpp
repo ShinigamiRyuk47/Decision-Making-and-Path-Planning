@@ -155,7 +155,13 @@ int main(int argc, char *argv[])
         planner(map, collision_thresh, x_size, y_size, robotposeX, robotposeY, target_steps, target_traj, targetposeX, targetposeY, curr_time, action_ptr);
         newrobotposeX = action_ptr[0];
         newrobotposeY = action_ptr[1];
-        std::cout << "Computed new action:" <<  newrobotposeX << " \t " << newrobotposeY << std::endl;
+
+        // Calculate elapsed time
+        auto loop_end = std::chrono::high_resolution_clock::now();  // Renamed to avoid conflict
+        std::chrono::duration<double> elapsed = loop_end - start;  // Get duration in seconds as double
+        std::cout << "Elapsed time: " << elapsed.count() << "s" << std::endl;
+        std::cout << "Computed new action: " << newrobotposeX << " \t " << newrobotposeY << std::endl;
+
 
         if (newrobotposeX < 1 || newrobotposeX > x_size || newrobotposeY < 1 || newrobotposeY > y_size)
         {

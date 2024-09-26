@@ -25,6 +25,8 @@ using namespace std;
 
 #define NUMOFDIRS 8
 
+std::unordered_map<std::pair<int, int>, double, pair_hash> h_map;
+
 int cost(int new_x, int new_y, int curr_x, int curr_y)
 {
     if (abs(new_x - curr_x) <= 1 && abs(new_y - curr_y) <= 1)
@@ -42,26 +44,8 @@ double heuristic_dist(int x1, int y1, int x2, int y2)
     // Euclidean distance
     // return sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
 
-    return sqrt(2) * MIN(abs(x1 - x2), abs(y1 - y2)) + MAX(abs(x1 - x2), abs(y1 - y2)) - MIN(abs(x1 - x2), abs(y1 - y2));
+    return 50*sqrt(2) * MIN(abs(x1 - x2), abs(y1 - y2)) + MAX(abs(x1 - x2), abs(y1 - y2)) - MIN(abs(x1 - x2), abs(y1 - y2));
 }
-
-double velocity_adjusted_heuristic(int x1, int y1, int x2, int y2, int robot_velocity, int target_velocity, int curr_time, int target_steps, int *target_traj)
-{
-    // Predict future position of the target
-    int future_time = MIN(curr_time + 1, target_steps - 1);
-    int target_future_x = target_traj[future_time];
-    int target_future_y = target_traj[future_time + target_steps];
-
-    // Euclidean distance to the future position
-    double distance = sqrt(2) * MIN(abs(x1 - target_future_x), abs(y1 - target_future_y)) + 
-                      MAX(abs(x1 - target_future_x), abs(y1 - target_future_y)) - 
-                      MIN(abs(x1 - target_future_x), abs(y1 - target_future_y));
-
-    // Adjust the heuristic based on the relative velocities
-    double velocity_ratio = (double)robot_velocity / target_velocity;
-    return distance / velocity_ratio; // Penalty for slower robot
-}
-
 
 void reconstruct_path(Node *current, int *action_ptr)
 {
@@ -90,6 +74,116 @@ void reconstruct_path(Node *current, int *action_ptr)
     }
 }
 
+void reconstruct_Dij_path(Dij_Node *curr)
+{
+    std::vector<Dij_Node *> path;
+    while (curr != nullptr)
+    {
+        path.push_back(curr);
+        h_map[std::make_pair(curr->x, curr->y)] = 100*curr->g;
+        curr = curr->parent;
+    }
+
+    std::cout << "Backward Dijkstra path generated" << std::endl;
+}
+
+bool backward_dijkstra(int *map,
+                       int collision_thresh,
+                       int x_size,
+                       int y_size,
+                       int robotposeX,
+                       int robotposeY,
+                       int target_steps,
+                       int *target_traj,
+                       int targetposeX,
+                       int targetposeY,
+                       int curr_time,
+                       int *action_ptr)
+{
+    // 8-connected grid
+    int dX[NUMOFDIRS] = {-1, -1, -1, 0, 0, 1, 1, 1};
+    int dY[NUMOFDIRS] = {-1, 0, 1, -1, 1, -1, 0, 1};
+
+    // For final goal
+    int goalposeX = robotposeX;
+    int goalposeY = robotposeY;
+
+    targetposeX = target_traj[target_steps - 1];
+    targetposeY = target_traj[target_steps - 1 + target_steps];
+
+    // Priority queue for open list
+    std::priority_queue<Dij_Node *, std::vector<Dij_Node *>, CompareDijNode> open_list_dij;
+    std::set<std::pair<int, int>> closed_list_dij;
+    std::unordered_map<std::pair<int, int>, Dij_Node *, pair_hash> open_map_dij;
+
+    // Create start node
+    Dij_Node *start = new Dij_Node(targetposeX, targetposeY, 0);
+    open_list_dij.push(start);
+    open_map_dij[std::make_pair(targetposeX, targetposeY)] = start;
+    h_map[std::make_pair(targetposeX, targetposeY)] = 0;
+
+    while (!open_map_dij.empty())
+    {
+        Dij_Node *curr = open_list_dij.top();
+        open_list_dij.pop();
+
+        if (curr->x == goalposeX && curr->y == goalposeY)
+        {
+            std::cout << "Robot reached by Dijkstra" << std::endl;
+            reconstruct_Dij_path(curr);  // Build the path and store it in h_map
+            break;  // Stop the loop since we've reached the goal
+        }
+
+        for (int i = 0; i < NUMOFDIRS; i++)
+        {
+            int new_x = curr->x + dX[i];
+            int new_y = curr->y + dY[i];
+
+            if (new_x >= 1 && new_x <= x_size && new_y >= 1 && new_y <= y_size)
+            {
+                if (map[GETMAPINDEX(new_x, new_y, x_size, y_size)] >= 0 && map[GETMAPINDEX(new_x, new_y, x_size, y_size)] < collision_thresh && closed_list_dij.find(std::make_pair(new_x, new_y)) == closed_list_dij.end())
+                {
+                    double g_new = curr->g + map[GETMAPINDEX(new_x, new_y, x_size, y_size)];
+
+                    if (open_map_dij.find(std::make_pair(new_x, new_y)) != open_map_dij.end())
+                    {
+                        Dij_Node *neighbor = open_map_dij[std::make_pair(new_x, new_y)];
+                        if (g_new < h_map[std::make_pair(new_x, new_y)])
+                        {
+                            // h_map[std::make_pair(new_x, new_y)] = g_new;
+                            neighbor->g = g_new;
+                            neighbor->f = g_new;
+                            neighbor->parent = curr;
+                        }
+                    }
+                    else
+                    {
+                        Dij_Node *neighbor = new Dij_Node(new_x, new_y, g_new, curr);
+                        open_list_dij.push(neighbor);
+                        open_map_dij[std::make_pair(new_x, new_y)] = neighbor;
+                        // h_map[std::make_pair(new_x, new_y)] = g_new;
+                    }
+                }
+            }
+        }
+        closed_list_dij.insert(std::make_pair(curr->x, curr->y));
+        // h_map[std::make_pair(curr->x, curr->y)] = curr->g;
+    }
+
+    // Cleanup: Release all dynamically allocated Dij_Node objects
+    for (auto &pair : open_map_dij)
+    {
+        delete pair.second;  // Delete each Dij_Node
+    }
+    
+    // Clear data structures
+    open_map_dij.clear();
+    closed_list_dij.clear();
+
+    // Return whether the goal was reached or not
+    return h_map.find(std::make_pair(goalposeX, goalposeY)) != h_map.end();
+}
+
 void planner(
     int *map,
     int collision_thresh,
@@ -104,17 +198,27 @@ void planner(
     int curr_time,
     int *action_ptr)
 {
+
+    if (curr_time == 0)
+    {
+        bool reached = backward_dijkstra(map, collision_thresh, x_size, y_size, robotposeX, robotposeY, target_steps, target_traj, targetposeX, targetposeY, curr_time, action_ptr);
+        if (reached)
+        {
+            std::cout << "h map generated recieved by planner" << std::endl;
+        }
+        else
+        {
+            std::cout << "Robot not reachable by Dijkstra" << std::endl;
+        }
+    }
+
     // 8-connected grid
     int dX[NUMOFDIRS] = {-1, -1, -1, 0, 0, 1, 1, 1};
     int dY[NUMOFDIRS] = {-1, 0, 1, -1, 1, -1, 0, 1};
 
-    // For final goal
-    // int look_ahead = 451;
+    //For final goal
     int goalposeX = target_traj[target_steps - 1];
     int goalposeY = target_traj[target_steps - 1 + target_steps];
-
-    // int goalposeX = target_traj[MIN(target_steps - 1 + look_ahead, 2 * target_steps - 1)];
-    // int goalposeY = target_traj[MIN(target_steps - 1 + look_ahead + target_steps, 2 * target_steps - 1)];
 
     // int goalposeX = targetposeX;
     // int goalposeY = targetposeY;
@@ -127,7 +231,10 @@ void planner(
     std::unordered_map<std::pair<int, int>, double, pair_hash> g_map;
 
     // Create start node
-    Node *start = new Node(robotposeX, robotposeY, 0, heuristic_dist(robotposeX, robotposeY, goalposeX, goalposeY));
+    // Node *start = new Node(robotposeX, robotposeY, 0, heuristic_dist(robotposeX, robotposeY, goalposeX, goalposeY));
+    double h1 = h_map[std::make_pair(robotposeX, robotposeY)];
+    double h2 = h_map[std::make_pair(goalposeX, goalposeY)];
+    Node *start = new Node(robotposeX, robotposeY, 0, h1 + h2);
     open_list.push(start);
     open_map[std::make_pair(robotposeX, robotposeY)] = start;
     g_map[std::make_pair(robotposeX, robotposeY)] = 0;
@@ -155,10 +262,11 @@ void planner(
             if (new_x >= 1 && new_x <= x_size && new_y >= 1 && new_y <= y_size)
             {
                 // Check if the neighbor is free
-                if (map[GETMAPINDEX(new_x, new_y, x_size, y_size)] >= 0 && map[GETMAPINDEX(new_x, new_y, x_size, y_size)] < collision_thresh && closed_list.find(std::make_pair(new_x, new_y)) == closed_list.end())
+                if (map[GETMAPINDEX(new_x, new_y, x_size, y_size)] >= 0 && map[GETMAPINDEX(new_x, new_y, x_size, y_size)] < collision_thresh && closed_list.find(std::make_pair(new_x, new_y)) == closed_list.end() && h_map.find(std::make_pair(new_x, new_y)) != h_map.end())
                 {
-
                     double g_new = current->g + map[GETMAPINDEX(new_x, new_y, x_size, y_size)];
+                    double h1 = h_map[std::make_pair(new_x, new_y)];
+                    double h2 = heuristic_dist(new_x, new_y, goalposeX, goalposeY); 
 
                     // Check if the neighbor is in the open list
                     if (open_map.find(std::make_pair(new_x, new_y)) != open_map.end())
@@ -166,16 +274,18 @@ void planner(
                         Node *neighbor = open_map[std::make_pair(new_x, new_y)];
                         if (g_new < neighbor->g)
                         {
-                            neighbor->g = g_new;
+                            neighbor->g = g_new; 
                             neighbor->f = neighbor->g + neighbor->h;
                             neighbor->parent = current;
+                            // Update the g_map for this node
+                            g_map[std::make_pair(new_x, new_y)] = g_new;
                         }
                     }
                     else
                     {
                         // Create a new node for the neighbor
+                        Node *neighbor = new Node(new_x, new_y, g_new, h1+h2, current);
                         // Node *neighbor = new Node(new_x, new_y, g_new, heuristic_dist(new_x, new_y, goalposeX, goalposeY), current);
-                        Node *neighbor = new Node(new_x, new_y, g_new, velocity_adjusted_heuristic(new_x, new_y, goalposeX, goalposeY, 1, 1, curr_time, target_steps, target_traj), current);
                         open_list.push(neighbor);
                         open_map[std::make_pair(new_x, new_y)] = neighbor;
                         g_map[std::make_pair(new_x, new_y)] = g_new;
@@ -187,6 +297,16 @@ void planner(
         // Add the current node to the closed list
         closed_list.insert(std::make_pair(current->x, current->y));
     }
+
+    // Cleanup: Release all dynamically allocated Dij_Node objects
+    for (auto &pair : open_map)
+    {
+        delete pair.second;  // Delete each Dij_Node
+    }
+    
+    // Clear data structures
+    open_map.clear();
+    closed_list.clear();
 
     // If no path found, default to staying in the current position
     action_ptr[0] = robotposeX;
