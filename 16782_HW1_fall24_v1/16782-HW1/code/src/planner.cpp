@@ -233,7 +233,7 @@ void planner(
             goalposeY = target_traj[curr_time+i+target_steps];
             if (targetposeX == goalposeX && targetposeY == goalposeY)
             {
-                w2 = 5;
+                w2 = 100;
             }
             else
             {
