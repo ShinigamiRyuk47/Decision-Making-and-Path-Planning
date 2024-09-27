@@ -92,6 +92,7 @@ if __name__ == "__main__":
     ani = FuncAnimation(fig, update, frames=len(robot_trajectory)-1, init_func=init, blit=False, interval=1)
 
     plt.legend()
+    plt.show()
     
     # Save the final frame as a PNG image after the animation completes
     def save_final_frame(*args):
@@ -101,5 +102,3 @@ if __name__ == "__main__":
             print(f"Final frame saved as '{save_filename}'.")
 
     ani._stop = save_final_frame  # Set the stop callback to save the frame
-
-    plt.show()

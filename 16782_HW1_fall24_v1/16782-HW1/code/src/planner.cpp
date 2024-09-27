@@ -216,6 +216,8 @@ void planner(
     int dX[NUMOFDIRS] = {-1, -1, -1, 0, 0, 1, 1, 1};
     int dY[NUMOFDIRS] = {-1, 0, 1, -1, 1, -1, 0, 1};
 
+    double w2 = 1;
+
     //For final goal
     int goalposeX = target_traj[target_steps - 1];
     int goalposeY = target_traj[target_steps - 1 + target_steps];
@@ -229,6 +231,14 @@ void planner(
         {
             goalposeX = target_traj[curr_time+i];
             goalposeY = target_traj[curr_time+i+target_steps];
+            if (targetposeX == goalposeX && targetposeY == goalposeY)
+            {
+                w2 = 5;
+            }
+            else
+            {
+                w2 = 1;
+            }
             break;
         }
     }
@@ -295,7 +305,7 @@ void planner(
                     else
                     {
                         // Create a new node for the neighbor
-                        Node *neighbor = new Node(new_x, new_y, g_new, h2, current);
+                        Node *neighbor = new Node(new_x, new_y, g_new, w2*h2, current);
                         // Node *neighbor = new Node(new_x, new_y, g_new, heuristic_dist(new_x, new_y, goalposeX, goalposeY), current);
                         open_list.push(neighbor);
                         open_map[std::make_pair(new_x, new_y)] = neighbor;
