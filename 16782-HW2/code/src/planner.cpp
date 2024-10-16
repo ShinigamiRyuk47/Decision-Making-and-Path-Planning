@@ -304,38 +304,34 @@ struct Node {
 	Node(double* q, Node* parent= nullptr, Node* leftchild= nullptr, Node* rightchild= nullptr) : q(q), parent(parent),  leftchild(leftchild), rightchild(rightchild){}
 };
 
-// Function to insert a new point into the KD Tree
-Node* insert(Node* root, double* point, int depth=0, int k) {
-    // If the tree is empty, return a new node
+// Function to insert a new configuration (joint angles) into the KD-Tree
+Node* insert(Node* root, double* q, int depth = 0, int numJoints = 6) {
+    // If the tree is empty, the new node becomes the root
     if (root == nullptr) {
-        return new Node(point);
+        return new Node(q);
     }
 
-    // Calculate the current axis
-    int axis = depth % k;
+    // Determine the current axis (based on the depth, alternating between joint angles)
+    int axis = depth % numJoints;
 
-    // Compare the new point with the current node on the current axis
-    if (point[axis] < root->q[axis]) {
-        // Insert in the left subtree
-        root->leftchild = insert(root->leftchild, point, depth + 1, k);
-        root->leftchild->parent = root;  // Link parent
+    // Compare the new configuration based on the current axis (joint angle)
+    if (q[axis] < root->q[axis]) {
+        // If smaller, insert into the left subtree
+        if (root->leftchild == nullptr) {
+            root->leftchild = new Node(q, root);
+        } else {
+            insert(root->leftchild, q, depth + 1, numJoints);
+        }
     } else {
-        // Insert in the right subtree
-        root->rightchild = insert(root->rightchild, point, depth + 1, k);
-        root->rightchild->parent = root;  // Link parent
+        // If larger or equal, insert into the right subtree
+        if (root->rightchild == nullptr) {
+            root->rightchild = new Node(q, root);
+        } else {
+            insert(root->rightchild, q, depth + 1, numJoints);
+        }
     }
 
-    return root;
-}
-
-// Function to link a child to its parent node
-void link(Node* parent, Node* child, bool isLeft) {
-    if (isLeft) {
-        parent->leftchild = child;
-    } else {
-        parent->rightchild = child;
-    }
-    child->parent = parent;  // Set the parent for the child
+    return root;  // Return the root to maintain tree structure
 }
 
 // Defining helper functions
@@ -345,12 +341,6 @@ double gen_random_state(double lower_bound, double upper_bound) {
 	std::mt19937 gen(rd());
 	std::uniform_real_distribution<> dis(lower_bound, upper_bound);
 	return dis(gen);
-}
-
-
-
-float get_nearest_neighbor(double* q, int numofDOFs) {
-	
 }
 
 void extend(double* q, double* qd, double d, int numofDOFs) {
@@ -431,7 +421,9 @@ static void plannerRRT(
     int *planlength)
 {
     /* TODO: Replace with your implementation */
-    planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+    // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+
+	Node* root = new Node(armstart_anglesV_rad);
 }
 
 //*******************************************************************************************************************//
