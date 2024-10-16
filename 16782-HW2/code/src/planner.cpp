@@ -404,6 +404,23 @@ Node* extend(Node* root, double* q_rand, int numJoints, double* map, int x_size,
     return nullptr;  // Return nullptr if the extension failed or no goal was reached
 }
 
+// Function to backtrack from the goal node to the start node and return the path
+vector<Node*> backtrackPath(Node* goal_node) {
+    vector<Node*> path;
+    
+    // Start at the goal node and backtrack to the root using the parent pointers
+    Node* current = goal_node;
+    while (current != nullptr) {
+        path.push_back(current);  // Add the current node to the path
+        current = current->parent;  // Move to the parent node
+    }
+
+    // The path is currently from goal to start, so we reverse it to go from start to goal
+    std::reverse(path.begin(), path.end());
+
+    return path;  // Return the path from start to goal
+}
+
 //*******************************************************************************************************************//
 //                                                                                                                   //
 //                                          DEFAULT PLANNER FUNCTION                                                 //
@@ -508,6 +525,24 @@ static void plannerRRT(
             break;
         }
 	}
+
+	// If we reached the goal, backtrack to extract the path
+    if (goal_node) {
+        // Call the backtrackPath function to retrieve the path from start to goal
+        vector<Node*> path = backtrackPath(goal_node);
+
+        // Allocate memory for the plan and store the path
+        *planlength = path.size();
+        *plan = (double**)malloc(*planlength * sizeof(double*));
+        for (int i = 0; i < *planlength; i++) {
+            (*plan)[i] = (double*)malloc(numofDOFs * sizeof(double));
+            for (int j = 0; j < numofDOFs; j++) {
+                (*plan)[i][j] = path[i]->q[j];
+            }
+        }
+    } else {
+        printf("Failed to find a path to the goal.\n");
+    }
 }
 
 //*******************************************************************************************************************//
