@@ -305,7 +305,7 @@ struct Node {
 };
 
 // Function to insert a new configuration (joint angles) into the KD-Tree
-Node* insert(Node* root, double* q, int depth = 0, int numJoints = 6) {
+Node* insert(Node* root, double* q, int depth = 0, int numJoints) {
     // If the tree is empty, the new node becomes the root
     if (root == nullptr) {
         return new Node(q);
@@ -423,7 +423,41 @@ static void plannerRRT(
     /* TODO: Replace with your implementation */
     // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
 
-	Node* root = new Node(armstart_anglesV_rad);
+	Node* root = insert(nullptr, armstart_anglesV_rad, 0, numofDOFs);
+	int K = 10;
+
+	for (int i=0;i<=K,i++){
+		double* q_rand = new double[numofDOFs];
+		for (int j=0;j<numofDOFs;j++){
+			q_rand[j] = gen_random_state(-PI,PI);
+		}
+
+		Node* nearest = root;
+		double min_dist = 1000000;
+		while (nearest != nullptr){
+			double dist = 0;
+			for (int j=0;j<numofDOFs;j++){
+				dist += pow(nearest->q[j] - q_rand[j],2);
+			}
+			dist = sqrt(dist);
+			if (dist < min_dist){
+				min_dist = dist;
+				nearest = nearest->parent;
+			}
+			else{
+				break;
+			}
+		}
+
+		double* q_new = new double[numofDOFs];
+		for (int j=0;j<numofDOFs;j++){
+			q_new[j] = nearest->q[j] + 0.1*(q_rand[j] - nearest->q[j]);
+		}
+
+		if (IsValidArmConfiguration(q_new, numofDOFs, map, x_size, y_size)){
+			root = insert(root, q_new, 0, numofDOFs);
+		}
+	}
 }
 
 //*******************************************************************************************************************//
