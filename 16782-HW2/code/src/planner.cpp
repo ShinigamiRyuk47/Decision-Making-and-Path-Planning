@@ -343,15 +343,64 @@ double gen_random_state(double lower_bound, double upper_bound) {
 	return dis(gen);
 }
 
-void extend(double* q, double* qd, double d, int numofDOFs) {
-	double mag = 0;
-	for (int i = 0; i < numofDOFs; i++) {
-		mag += qd[i]*qd[i];
+double distance(double* q1, double* q2, int numJoints) {
+	double dist = 0;
+	for (int i = 0; i < numJoints; i++) {
+		dist += pow(q1[i] - q2[i], 2);
 	}
-	mag = sqrt(mag);
-	for (int i = 0; i < numofDOFs; i++) {
-		q[i] = q[i] + d*qd[i]/mag;
+	return sqrt(dist);
+}
+
+Node* nearestNeighbor(Node* root, double* q, int numJoints) {
+	Node* nearest = root;
+	double min_dist = distance(q, root->q, numJoints);
+
+	std::vector<Node*> stack;
+	stack.push_back(root);
+
+	while (!stack.empty()) {
+		Node* current = stack.back();
+		stack.pop_back();
+
+		double dist = distance(q, current->q, numJoints);
+		if (dist < min_dist) {
+			min_dist = dist;
+			nearest = current;
+		}
+
+		if (current->leftchild != nullptr) {
+			stack.push_back(current->leftchild);
+		}
+		if (current->rightchild != nullptr) {
+			stack.push_back(current->rightchild);
+		}
 	}
+
+	return nearest;
+}
+
+int extend(Node* root, double* q_rand, int numJoints, double* map, int x_size, int y_size) {
+	// Find the nearest node in the tree to the random configuration
+	Node* nearest = nearestNeighbor(root, q_rand, numJoints);
+
+	// Interpolate between the nearest node and the random configuration
+	double* q_new = new double[numJoints];
+	for (int i = 0; i < numJoints; i++) {
+		q_new[i] = nearest->q[i] + gen_random_state(-0.1, 0.1);
+	}
+
+	// Check if the new configuration is valid
+	if (IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
+		// Insert the new configuration into the tree
+		insert(root, q_new, 0, numJoints);
+
+		// Check if the new configuration is close enough to the random configuration
+		if (distance(q_new, q_rand, numJoints) < 0.1) {
+			return 1;
+		}
+	}
+
+	return 0;
 }
 
 //*******************************************************************************************************************//
@@ -423,40 +472,33 @@ static void plannerRRT(
     /* TODO: Replace with your implementation */
     // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
 
+	//no plan by default
+	*plan = NULL;
+	*planlength = 0;
+		
+    //for now just do straight interpolation between start and goal checking for the validity of samples
+
+    double distance = 0;
+    for (int j = 0; j < numofDOFs; j++){
+        if(distance < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
+            distance = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
+    }
+    int numofsamples = (int)(distance/(PI/20));
+    if(numofsamples < 2){
+        printf("the arm is already at the goal\n");
+        return;
+    }
+    // *plan = (double**) malloc(numofsamples*sizeof(double*));
+
 	Node* root = insert(nullptr, armstart_anglesV_rad, 0, numofDOFs);
-	int K = 10;
+	insert(root, armgoal_anglesV_rad, 0, numofDOFs);
 
-	for (int i=0;i<=K,i++){
+	for (int i=0; i <= numofsamples; i++){
 		double* q_rand = new double[numofDOFs];
-		for (int j=0;j<numofDOFs;j++){
-			q_rand[j] = gen_random_state(-PI,PI);
+		for (int j=0; j < numofDOFs; j++){
+			q_rand[j] = gen_random_state(0, 2*PI);
 		}
-
-		Node* nearest = root;
-		double min_dist = 1000000;
-		while (nearest != nullptr){
-			double dist = 0;
-			for (int j=0;j<numofDOFs;j++){
-				dist += pow(nearest->q[j] - q_rand[j],2);
-			}
-			dist = sqrt(dist);
-			if (dist < min_dist){
-				min_dist = dist;
-				nearest = nearest->parent;
-			}
-			else{
-				break;
-			}
-		}
-
-		double* q_new = new double[numofDOFs];
-		for (int j=0;j<numofDOFs;j++){
-			q_new[j] = nearest->q[j] + 0.1*(q_rand[j] - nearest->q[j]);
-		}
-
-		if (IsValidArmConfiguration(q_new, numofDOFs, map, x_size, y_size)){
-			root = insert(root, q_new, 0, numofDOFs);
-		}
+		extend(root, q_rand, numofDOFs, map, x_size, y_size);
 	}
 }
 
