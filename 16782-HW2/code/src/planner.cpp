@@ -379,7 +379,7 @@ Node* nearestNeighbor(Node* root, double* q, int numJoints) {
 	return nearest;
 }
 
-int extend(Node* root, double* q_rand, int numJoints, double* map, int x_size, int y_size) {
+Node* extend(Node* root, double* q_rand, int numJoints, double* map, int x_size, int y_size) {
 	// Find the nearest node in the tree to the random configuration
 	Node* nearest = nearestNeighbor(root, q_rand, numJoints);
 
@@ -392,15 +392,16 @@ int extend(Node* root, double* q_rand, int numJoints, double* map, int x_size, i
 	// Check if the new configuration is valid
 	if (IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
 		// Insert the new configuration into the tree
-		insert(root, q_new, 0, numJoints);
+		Node* new_node = insert(root, q_new, 0, numJoints);
+        new_node->parent = nearest;
 
-		// Check if the new configuration is close enough to the random configuration
-		if (distance(q_new, q_rand, numJoints) < 0.1) {
-			return 1;
-		}
-	}
+		/// Check if the new configuration is close enough to the random configuration
+        if (distance(q_new, q_rand, numJoints) < 0.1) {
+            return new_node;  // Return the new node if it's close to the random point
+        }
+    }
 
-	return 0;
+    return nullptr;  // Return nullptr if the extension failed or no goal was reached
 }
 
 //*******************************************************************************************************************//
@@ -478,12 +479,12 @@ static void plannerRRT(
 		
     //for now just do straight interpolation between start and goal checking for the validity of samples
 
-    double distance = 0;
+    double dist = 0;
     for (int j = 0; j < numofDOFs; j++){
-        if(distance < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
-            distance = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
+        if(dist < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
+            dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
     }
-    int numofsamples = (int)(distance/(PI/20));
+    int numofsamples = (int)(dist/(PI/20));
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
         return;
@@ -491,14 +492,21 @@ static void plannerRRT(
     // *plan = (double**) malloc(numofsamples*sizeof(double*));
 
 	Node* root = insert(nullptr, armstart_anglesV_rad, 0, numofDOFs);
-	insert(root, armgoal_anglesV_rad, 0, numofDOFs);
+	Node* goal_node = nullptr;
 
 	for (int i=0; i <= numofsamples; i++){
 		double* q_rand = new double[numofDOFs];
 		for (int j=0; j < numofDOFs; j++){
 			q_rand[j] = gen_random_state(0, 2*PI);
 		}
-		extend(root, q_rand, numofDOFs, map, x_size, y_size);
+		// Try to extend the tree toward the random sample
+        Node* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size);
+        
+        // Check if the goal has been reached (new_node is close to the goal)
+        if (new_node && distance(new_node->q, armgoal_anglesV_rad, numofDOFs) < 0.1) {
+            goal_node = new_node;
+            break;
+        }
 	}
 }
 
