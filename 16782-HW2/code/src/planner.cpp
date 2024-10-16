@@ -16,6 +16,8 @@
 #include <iostream> // cout, endl
 #include <fstream> // For reading/writing files
 #include <assert.h> 
+#include <flann/flann.hpp>
+
 
 /* Input Arguments */
 #define	MAP_IN      prhs[0]
@@ -150,14 +152,6 @@ typedef struct {
 	int XIndex, YIndex;
 	int Flipped;
 } bresenham_param_t;
-
-struct Node {
-	double* q;
-	Node* parent;
-	std::vector<Node*> children;
-	double cost;
-	Node(double* q, Node* parent, double cost) : q(q), parent(parent), cost(cost) {}
-};
 
 void ContXY2Cell(double x, double y, short unsigned int* pX, short unsigned int *pY, int x_size, int y_size) {
 	double cellsize = 1.0;
@@ -302,6 +296,48 @@ int IsValidArmConfiguration(double* angles, int numofDOFs, double*	map,
 	return 1;
 }
 
+struct Node {
+	double* q;
+	Node* parent;
+	Node* leftchild;
+	Node* rightchild;
+	Node(double* q, Node* parent= nullptr, Node* leftchild= nullptr, Node* rightchild= nullptr) : q(q), parent(parent),  leftchild(leftchild), rightchild(rightchild){}
+};
+
+// Function to insert a new point into the KD Tree
+Node* insert(Node* root, double* point, int depth=0, int k) {
+    // If the tree is empty, return a new node
+    if (root == nullptr) {
+        return new Node(point);
+    }
+
+    // Calculate the current axis
+    int axis = depth % k;
+
+    // Compare the new point with the current node on the current axis
+    if (point[axis] < root->q[axis]) {
+        // Insert in the left subtree
+        root->leftchild = insert(root->leftchild, point, depth + 1, k);
+        root->leftchild->parent = root;  // Link parent
+    } else {
+        // Insert in the right subtree
+        root->rightchild = insert(root->rightchild, point, depth + 1, k);
+        root->rightchild->parent = root;  // Link parent
+    }
+
+    return root;
+}
+
+// Function to link a child to its parent node
+void link(Node* parent, Node* child, bool isLeft) {
+    if (isLeft) {
+        parent->leftchild = child;
+    } else {
+        parent->rightchild = child;
+    }
+    child->parent = parent;  // Set the parent for the child
+}
+
 // Defining helper functions
 
 double gen_random_state(double lower_bound, double upper_bound) {
@@ -310,6 +346,8 @@ double gen_random_state(double lower_bound, double upper_bound) {
 	std::uniform_real_distribution<> dis(lower_bound, upper_bound);
 	return dis(gen);
 }
+
+
 
 float get_nearest_neighbor(double* q, int numofDOFs) {
 	
