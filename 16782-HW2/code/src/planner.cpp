@@ -151,6 +151,13 @@ typedef struct {
 	int Flipped;
 } bresenham_param_t;
 
+struct Node {
+	double* q;
+	Node* parent;
+	std::vector<Node*> children;
+	double cost;
+	Node(double* q, Node* parent, double cost) : q(q), parent(parent), cost(cost) {}
+};
 
 void ContXY2Cell(double x, double y, short unsigned int* pX, short unsigned int *pY, int x_size, int y_size) {
 	double cellsize = 1.0;
@@ -293,6 +300,30 @@ int IsValidArmConfiguration(double* angles, int numofDOFs, double*	map,
 			return 0;
 	}    
 	return 1;
+}
+
+// Defining helper functions
+
+double gen_random_state(double lower_bound, double upper_bound) {
+	std::random_device rd;
+	std::mt19937 gen(rd());
+	std::uniform_real_distribution<> dis(lower_bound, upper_bound);
+	return dis(gen);
+}
+
+float get_nearest_neighbor(double* q, int numofDOFs) {
+	
+}
+
+void extend(double* q, double* qd, double d, int numofDOFs) {
+	double mag = 0;
+	for (int i = 0; i < numofDOFs; i++) {
+		mag += qd[i]*qd[i];
+	}
+	mag = sqrt(mag);
+	for (int i = 0; i < numofDOFs; i++) {
+		q[i] = q[i] + d*qd[i]/mag;
+	}
 }
 
 //*******************************************************************************************************************//
