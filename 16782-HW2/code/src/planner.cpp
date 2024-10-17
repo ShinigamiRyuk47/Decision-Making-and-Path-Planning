@@ -305,7 +305,7 @@ struct Node {
 };
 
 // Function to insert a new configuration (joint angles) into the KD-Tree
-Node* insert(Node* root, double* q, int depth = 0, int numJoints) {
+Node* insert(Node* root, double* q, int depth, int numJoints) {
     // If the tree is empty, the new node becomes the root
     if (root == nullptr) {
         return new Node(q);
