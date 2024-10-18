@@ -513,7 +513,8 @@ static void plannerRRT(
         if(dist < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
             dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
     }
-    int numofsamples = (int)(dist/(PI/10));
+    int numofsamples = (int)(dist/(PI/5));
+	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
         return;
@@ -543,22 +544,27 @@ static void plannerRRT(
 
 	// If we reached the goal, backtrack to extract the path
     if (goal_node) {
+		cout << "Goal node reached" << endl;
         // Call the backtrackPath function to retrieve the path from start to goal
         vector<Node*> path = backtrackPath(goal_node);
 
         // Allocate memory for the plan and store the path
         // *planlength = path.size();
 		*planlength = numofsamples;
-        *plan = (double**)malloc(*planlength * sizeof(double*));
+		if(*planlength > 0){
+			*plan = (double**)malloc(*planlength * sizeof(double*));
 
-        for (int i = 0; i < *planlength; i++) {
-            // (*plan)[i] = (double*)malloc(numofDOFs * sizeof(double));
-			(*plan)[i] = new double[numofDOFs];  // Allocate memory for each configuration
-            for (int j = 0; j < numofDOFs; j++) {
-                (*plan)[i][j] = path[i]->q[j];
-            }
-        }
-		printf("Path found with %d steps.\n", *planlength);
+			for (int i = 0; i < *planlength; i++) {
+				// (*plan)[i] = (double*)malloc(numofDOFs * sizeof(double));
+				(*plan)[i] = new double[numofDOFs];  // Allocate memory for each configuration
+				for (int j = 0; j < numofDOFs; j++) {
+					(*plan)[i][j] = path[i]->q[j];
+				}
+			}
+			printf("Path found with %d steps.\n", *planlength);
+		} else {
+			cout << "No path found" << endl;
+		}
     } else {
         printf("Failed to find a path to the goal.\n");
     }
