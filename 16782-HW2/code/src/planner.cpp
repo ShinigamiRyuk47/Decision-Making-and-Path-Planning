@@ -513,7 +513,7 @@ static void plannerRRT(
         if(dist < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
             dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
     }
-    int numofsamples = (int)(dist/(PI/5));
+    int numofsamples = (int)(dist/(PI/5000));
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
