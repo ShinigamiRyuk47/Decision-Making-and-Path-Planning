@@ -307,27 +307,38 @@ struct Node {
 // Function to insert a new configuration (joint angles) into the KD-Tree
 Node* insert(Node* root, double* q, int depth, int numJoints) {
     // If the tree is empty, the new node becomes the root
+	double* q_copy = new double[numJoints];
+
+	for (int i = 0; i < numJoints; i++) {
+		q_copy[i] = q[i];
+	}
+
     if (root == nullptr) {
-        return new Node(q);
+		cout << "Root node inserted" << endl;
+        return new Node(q_copy);
     }
 
     // Determine the current axis (based on the depth, alternating between joint angles)
     int axis = depth % numJoints;
 
     // Compare the new configuration based on the current axis (joint angle)
-    if (q[axis] < root->q[axis]) {
+    if (q_copy[axis] < root->q[axis]) {
         // If smaller, insert into the left subtree
         if (root->leftchild == nullptr) {
-            root->leftchild = new Node(q, root);
+            root->leftchild = new Node(q_copy, root);
+			cout << "Left node inserted" << endl;
         } else {
-            insert(root->leftchild, q, depth + 1, numJoints);
+            insert(root->leftchild, q_copy, depth + 1, numJoints);
+			cout << "Left node inserted" << endl;
         }
     } else {
         // If larger or equal, insert into the right subtree
         if (root->rightchild == nullptr) {
-            root->rightchild = new Node(q, root);
+			cout << "Right node inserted" << endl;
+            root->rightchild = new Node(q_copy, root);
         } else {
-            insert(root->rightchild, q, depth + 1, numJoints);
+            insert(root->rightchild, q_copy, depth + 1, numJoints);
+			cout << "Right node inserted" << endl;
         }
     }
 
@@ -397,6 +408,7 @@ Node* extend(Node* root, double* q_rand, int numJoints, double* map, int x_size,
 
 		/// Check if the new configuration is close enough to the random configuration
         if (distance(q_new, q_rand, numJoints) < 0.1) {
+			cout << "New node extended" << endl;
             return new_node;  // Return the new node if it's close to the random point
         }
     }
@@ -457,6 +469,7 @@ void planner(
     *plan = (double**) malloc(numofsamples*sizeof(double*));
     int firstinvalidconf = 1;
     for (i = 0; i < numofsamples; i++){
+		cout << "Sample " << i << endl;
         (*plan)[i] = (double*) malloc(numofDOFs*sizeof(double)); 
         for(j = 0; j < numofDOFs; j++){
             (*plan)[i][j] = armstart_anglesV_rad[j] + ((double)(i)/(numofsamples-1))*(armgoal_anglesV_rad[j] - armstart_anglesV_rad[j]);
@@ -491,39 +504,41 @@ static void plannerRRT(
     // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
 
 	//no plan by default
-	*plan = NULL;
-	*planlength = 0;
+	// *plan = NULL;
+	// *planlength = 0;
 		
-    //for now just do straight interpolation between start and goal checking for the validity of samples
 
     double dist = 0;
     for (int j = 0; j < numofDOFs; j++){
         if(dist < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
             dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
     }
-    int numofsamples = (int)(dist/(PI/20));
+    int numofsamples = (int)(dist/(PI/10));
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
         return;
     }
-    // *plan = (double**) malloc(numofsamples*sizeof(double*));
 
 	Node* root = insert(nullptr, armstart_anglesV_rad, 0, numofDOFs);
 	Node* goal_node = nullptr;
 
 	for (int i=0; i <= numofsamples; i++){
+		cout << "Sample " << i << endl;
 		double* q_rand = new double[numofDOFs];
 		for (int j=0; j < numofDOFs; j++){
 			q_rand[j] = gen_random_state(0, 2*PI);
 		}
+		cout << "Random q generated" << endl;
 		// Try to extend the tree toward the random sample
         Node* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size);
         
         // Check if the goal has been reached (new_node is close to the goal)
         if (new_node && distance(new_node->q, armgoal_anglesV_rad, numofDOFs) < 0.1) {
             goal_node = new_node;
+			delete[] q_rand;  // Free the random configuration memory
             break;
         }
+		delete[] q_rand;  // Clean up memory for random configuration
 	}
 
 	// If we reached the goal, backtrack to extract the path
@@ -532,14 +547,18 @@ static void plannerRRT(
         vector<Node*> path = backtrackPath(goal_node);
 
         // Allocate memory for the plan and store the path
-        *planlength = path.size();
+        // *planlength = path.size();
+		*planlength = numofsamples;
         *plan = (double**)malloc(*planlength * sizeof(double*));
+
         for (int i = 0; i < *planlength; i++) {
-            (*plan)[i] = (double*)malloc(numofDOFs * sizeof(double));
+            // (*plan)[i] = (double*)malloc(numofDOFs * sizeof(double));
+			(*plan)[i] = new double[numofDOFs];  // Allocate memory for each configuration
             for (int j = 0; j < numofDOFs; j++) {
                 (*plan)[i][j] = path[i]->q[j];
             }
         }
+		printf("Path found with %d steps.\n", *planlength);
     } else {
         printf("Failed to find a path to the goal.\n");
     }
