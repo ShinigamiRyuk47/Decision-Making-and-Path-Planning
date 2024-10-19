@@ -308,7 +308,7 @@ int main(int argc, char** argv) {
 	int x_size, y_size;
 
   tie(map, x_size, y_size) = loadMap(argv[1]);
-	int numOfDOFs = std::stoi(argv[2]);
+	int numOfDOFs = std::stoi(argv[2]); 
 	double* startPos = doubleArrayFromString(argv[3]);
 	double* goalPos = doubleArrayFromString(argv[4]);
 	string inputSolutionFile = argv[5];

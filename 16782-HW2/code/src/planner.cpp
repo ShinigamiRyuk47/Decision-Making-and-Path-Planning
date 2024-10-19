@@ -71,6 +71,7 @@ using std::make_tuple;
 using std::tie;
 using std::cout;
 using std::endl;
+using std::pair;
 
 //*******************************************************************************************************************//
 //                                                                                                                   //
@@ -299,6 +300,27 @@ int IsValidArmConfiguration(double* angles, int numofDOFs, double*	map,
 	return 1;
 }
 
+//*******************************************Common helper fcns Start*****************************************************//
+double gen_rand_num(double lower_bound, double upper_bound) {
+	std::random_device rd;
+	std::mt19937 gen(rd());
+	std::uniform_real_distribution<> dis(lower_bound, upper_bound);
+	return dis(gen);
+}
+
+double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
+	double* q = new double[numofDOFs];
+	do
+	{
+		for (int i = 0; i < numofDOFs; i++) {
+		q[i] = gen_rand_num(0, 2*PI);
+	}
+	} while (!IsValidArmConfiguration(q, numofDOFs, map, x_size, y_size));
+	
+	return q;
+}
+//*******************************************Common helper fcns End*******************************************************//
+
 //**********************************************RRT Helper fcns Start****************************************************//
 struct TreeNode {
 	double* q;
@@ -349,26 +371,7 @@ TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
     return root;  // Return the root to maintain tree structure
 }
 
-double gen_rand_num(double lower_bound, double upper_bound) {
-	std::random_device rd;
-	std::mt19937 gen(rd());
-	std::uniform_real_distribution<> dis(lower_bound, upper_bound);
-	return dis(gen);
-}
-
-double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
-	double* q = new double[numofDOFs];
-	do
-	{
-		for (int i = 0; i < numofDOFs; i++) {
-		q[i] = gen_rand_num(0, 2*PI);
-	}
-	} while (!IsValidArmConfiguration(q, numofDOFs, map, x_size, y_size));
-	
-	return q;
-}
-
-double distance(double* q1, double* q2, int numJoints) {
+double configDistance(double* q1, double* q2, int numJoints) {
 	double dist = 0;
 	for (int i = 0; i < numJoints; i++) {
 		dist += pow(q1[i] - q2[i], 2);
@@ -378,7 +381,7 @@ double distance(double* q1, double* q2, int numJoints) {
 
 TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints) {
 	TreeNode* nearest = root;
-	double min_dist = distance(q, root->q, numJoints);
+	double min_dist = configDistance(q, root->q, numJoints);
 
 	std::vector<TreeNode*> stack;
 	stack.push_back(root);
@@ -387,7 +390,7 @@ TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints) {
 		TreeNode* current = stack.back();
 		stack.pop_back();
 
-		double dist = distance(q, current->q, numJoints);
+		double dist = configDistance(q, current->q, numJoints);
 		if (dist < min_dist) {
 			min_dist = dist;
 			nearest = current;
@@ -421,7 +424,7 @@ TreeNode* extend(TreeNode* root, double* q_rand, int numJoints, double* map, int
         new_node->parent = nearest;
 
 		/// Check if the new configuration is close enough to the random configuration
-        if (distance(q_new, q_rand, numJoints) < 0.1) {
+        if (configDistance(q_new, q_rand, numJoints) < 0.1) {
 			cout << "New node extended" << endl;
             return new_node;  // Return the new node if it's close to the random point
         }
@@ -448,15 +451,91 @@ vector<TreeNode*> backtrackPath(TreeNode* goal_node) {
 
     return path;  // Return the path from start to goal
 }
-//*****************************************RRT Helper fcns End************************************************//
+//*****************************************RRT Helper fcns End*******************************************************//
 
-//******************************************PRM Helper fcns Start*********************************************//
+//******************************************PRM Helper fcns Start****************************************************//
 // Structure for storing graph nodes
 struct GraphNode {
     double* q;   // Configuration (joint angles)
     vector<GraphNode*> neighbors; // Neighboring nodes in the graph
     GraphNode(double* q) : q(q) {}
 };
+
+// Function to connect nearby nodes in the roadmap
+void connectGraphNodes(GraphNode* node, vector<GraphNode*>& roadmap, int numJoints, double* map, int x_size, int y_size, double connection_radius) {
+	// Iterate through all nodes in the roadmap
+	for (GraphNode* neighbor : roadmap) {
+		// Skip the same node
+		if (node == neighbor) {
+			continue;
+		}
+
+		// Check if the distance between the nodes is less than the connection radius
+		if (configDistance(node->q, neighbor->q, numJoints) < connection_radius) {
+			// Check if the line segment between the nodes is collision-free
+			if (IsValidLineSegment(node->q[0], node->q[1], neighbor->q[0], neighbor->q[1], map, x_size, y_size)) {
+				// Add the neighbor to the current node's neighbors
+				node->neighbors.push_back(neighbor);
+				// cout << "Nodes connected" << endl;
+			}
+		}
+	}
+}
+
+vector<GraphNode*> graphSearch(GraphNode* startNode, GraphNode* goalNode, int numofDOFs, const vector<GraphNode*>& roadmap) {
+    std::unordered_map<GraphNode*, double> dist;
+    std::unordered_map<GraphNode*, GraphNode*> prev;
+    std::priority_queue<pair<double, GraphNode*>, vector<pair<double, GraphNode*>>, std::greater<>> pq;
+
+    for (auto& node : roadmap) {
+        dist[node] = std::numeric_limits<double>::infinity();
+		prev[node] = nullptr;  // Initialize previous nodes to null
+    }
+    dist[startNode] = 0;
+    pq.push({0, startNode});
+
+    while (!pq.empty()) {
+        GraphNode* current = pq.top().second;
+        pq.pop();
+
+		// Debug: Output current node
+        cout << "Exploring node with config: ";
+        for (int i = 0; i < numofDOFs; i++) {
+            cout << current->q[i] << " ";
+        }
+        cout << endl;
+
+        if (current == goalNode) {
+            // Goal reached, backtrack to construct the path
+            vector<GraphNode*> path;
+            for (GraphNode* node = goalNode; node != nullptr; node = prev[node]) {
+                path.push_back(node);
+            }
+            std::reverse(path.begin(), path.end());
+            return path;
+        }
+
+        // Explore neighbors
+        for (GraphNode* neighbor : current->neighbors) {
+            double alt = dist[current] + configDistance(current->q, neighbor->q, numofDOFs);
+            if (alt < dist[neighbor]) {
+                dist[neighbor] = alt;
+                prev[neighbor] = current;
+                pq.push({alt, neighbor});
+
+				// Debug: Output updated neighbor
+                cout << "Updating neighbor: ";
+                for (int i = 0; i < numofDOFs; i++) {
+                    cout << neighbor->q[i] << " ";
+                }
+                cout << " with dist: " << alt << endl;
+            }
+        }
+    }
+    return {}; // Return empty path if no path found
+}
+
+//******************************************PRM Helper fcns End******************************************************//
 
 
 //*******************************************************************************************************************//
@@ -558,7 +637,7 @@ static void plannerRRT(
         TreeNode* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size);
         
         // Check if the goal has been reached (new_node is close to the goal)
-        if (new_node && distance(new_node->q, armgoal_anglesV_rad, numofDOFs) < 0.1) {
+        if (new_node && configDistance(new_node->q, armgoal_anglesV_rad, numofDOFs) < 0.1) {
             goal_node = new_node;
 			delete[] q_rand;  // Free the random configuration memory
             break;
@@ -585,12 +664,14 @@ static void plannerRRT(
 					(*plan)[i][j] = path[i]->q[j];
 				}
 			}
-			printf("Path found with %d steps.\n", *planlength);
+			cout << "Path found via RRT" << endl;
+			cout << "Number of sampled needed:" << numofsamples << endl;
+			cout << "Path length: " << path.size() << endl;
 		} else {
-			cout << "No path found" << endl;
+			cout << "No path found via RRT" << endl;
 		}
     } else {
-        printf("Failed to find a path to the goal.\n");
+        printf("Failed to find a path to the goal via RRT.\n");
     }
 }
 
@@ -663,13 +744,13 @@ static void plannerPRM(
             dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
     }
     int numofsamples = (int)(dist/(PI/5000));
-	cout << "Number of samples: " << numofsamples << endl;
+	// cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
         return;
 	}
 
-	double connection_radius = 5.0; // Maximum connection distance
+	double connection_radius = 3.0; // Maximum connection distance
 
 	// Step 1: Build Roadmap (Sample valid configurations and connect them)
     vector<GraphNode*> roadmap;
@@ -680,13 +761,39 @@ static void plannerPRM(
     roadmap.push_back(startNode);
     roadmap.push_back(goalNode);
 
-	// Add random samples to the roadmap
+	// Add random samples to the roadmap which are collision-free
 	for (int i = 0; i < numofsamples; i++) {
-		cout << "Sample " << i << endl;
+		// cout << "Sample " << i << endl;
 		double* q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
 		roadmap.push_back(new GraphNode(q_rand));
 		delete[] q_rand;
 	}
+	cout << "Samples generated" << endl;
+
+	// Step 2: Connect nearby nodes in the roadmap
+	for (GraphNode*& node : roadmap) {
+    	connectGraphNodes(node, roadmap, numofDOFs, map, x_size, y_size, connection_radius);
+	}
+	cout << "Roadmap generated" << endl;
+
+	// Step 3: Perform graph search to find a path from start to goal
+    vector<GraphNode*> path = graphSearch(startNode, goalNode, numofDOFs, roadmap);
+
+    // Step 4: Store the result
+    if (!path.empty()) {
+		cout << "Path found via PRM" << endl;
+		cout << "Number of sampled needed:" << numofsamples << endl;
+		cout << "Path length: " << path.size() << endl;
+        *planlength = path.size();
+        *plan = (double**)malloc(*planlength * sizeof(double*));
+        for (int i = 0; i < *planlength; i++) {
+            (*plan)[i] = path[i]->q;
+        }
+    } else {
+        *plan = nullptr;
+        *planlength = 0;
+        printf("Failed to find a path using PRM\n");
+    }
 }
 
 //*******************************************************************************************************************//
