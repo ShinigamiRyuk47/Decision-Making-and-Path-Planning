@@ -509,6 +509,10 @@ vector<GraphNode*> graphSearch(GraphNode* startNode, GraphNode* goalNode, int nu
             // Goal reached, backtrack to construct the path
             vector<GraphNode*> path;
             for (GraphNode* node = goalNode; node != nullptr; node = prev[node]) {
+				if (node == nullptr) {
+					cout << "Error: node is null during path construction." << endl;
+					break;
+				}
                 path.push_back(node);
             }
             std::reverse(path.begin(), path.end());
