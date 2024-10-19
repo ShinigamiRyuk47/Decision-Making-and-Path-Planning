@@ -16,7 +16,10 @@
 #include <iostream> // cout, endl
 #include <fstream> // For reading/writing files
 #include <assert.h> 
-#include <flann/flann.hpp>
+// #include <flann/flann.hpp>
+#include <queue> // For priority queue in A* search
+#include <unordered_map> // For storing graph nodes
+#include <limits> // For setting infinity distance
 
 
 /* Input Arguments */
@@ -304,6 +307,7 @@ struct TreeNode {
 	TreeNode(double* q, TreeNode* parent= nullptr, TreeNode* leftchild= nullptr, TreeNode* rightchild= nullptr) : q(q), parent(parent),  leftchild(leftchild), rightchild(rightchild){}
 };
 
+// Defining helper functions for the RRT planner
 // Function to insert a new configuration (joint angles) into the KD-Tree
 TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
     // If the tree is empty, the new node becomes the root
@@ -344,8 +348,6 @@ TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
 
     return root;  // Return the root to maintain tree structure
 }
-
-// Defining helper functions
 
 double gen_random_state(double lower_bound, double upper_bound) {
 	std::random_device rd;
@@ -645,7 +647,9 @@ static void plannerPRM(
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
         return;
-    
+	}
+
+
 }
 
 //*******************************************************************************************************************//
