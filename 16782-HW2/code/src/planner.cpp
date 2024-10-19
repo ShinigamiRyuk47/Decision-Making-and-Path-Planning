@@ -296,16 +296,16 @@ int IsValidArmConfiguration(double* angles, int numofDOFs, double*	map,
 	return 1;
 }
 
-struct Node {
+struct TreeNode {
 	double* q;
-	Node* parent;
-	Node* leftchild;
-	Node* rightchild;
-	Node(double* q, Node* parent= nullptr, Node* leftchild= nullptr, Node* rightchild= nullptr) : q(q), parent(parent),  leftchild(leftchild), rightchild(rightchild){}
+	TreeNode* parent;
+	TreeNode* leftchild;
+	TreeNode* rightchild;
+	TreeNode(double* q, TreeNode* parent= nullptr, TreeNode* leftchild= nullptr, TreeNode* rightchild= nullptr) : q(q), parent(parent),  leftchild(leftchild), rightchild(rightchild){}
 };
 
 // Function to insert a new configuration (joint angles) into the KD-Tree
-Node* insert(Node* root, double* q, int depth, int numJoints) {
+TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
     // If the tree is empty, the new node becomes the root
 	double* q_copy = new double[numJoints];
 
@@ -315,7 +315,7 @@ Node* insert(Node* root, double* q, int depth, int numJoints) {
 
     if (root == nullptr) {
 		cout << "Root node inserted" << endl;
-        return new Node(q_copy);
+        return new TreeNode(q_copy);
     }
 
     // Determine the current axis (based on the depth, alternating between joint angles)
@@ -325,7 +325,7 @@ Node* insert(Node* root, double* q, int depth, int numJoints) {
     if (q_copy[axis] < root->q[axis]) {
         // If smaller, insert into the left subtree
         if (root->leftchild == nullptr) {
-            root->leftchild = new Node(q_copy, root);
+            root->leftchild = new TreeNode(q_copy, root);
 			cout << "Left node inserted" << endl;
         } else {
             insert(root->leftchild, q_copy, depth + 1, numJoints);
@@ -335,7 +335,7 @@ Node* insert(Node* root, double* q, int depth, int numJoints) {
         // If larger or equal, insert into the right subtree
         if (root->rightchild == nullptr) {
 			cout << "Right node inserted" << endl;
-            root->rightchild = new Node(q_copy, root);
+            root->rightchild = new TreeNode(q_copy, root);
         } else {
             insert(root->rightchild, q_copy, depth + 1, numJoints);
 			cout << "Right node inserted" << endl;
@@ -362,15 +362,15 @@ double distance(double* q1, double* q2, int numJoints) {
 	return sqrt(dist);
 }
 
-Node* nearestNeighbor(Node* root, double* q, int numJoints) {
-	Node* nearest = root;
+TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints) {
+	TreeNode* nearest = root;
 	double min_dist = distance(q, root->q, numJoints);
 
-	std::vector<Node*> stack;
+	std::vector<TreeNode*> stack;
 	stack.push_back(root);
 
 	while (!stack.empty()) {
-		Node* current = stack.back();
+		TreeNode* current = stack.back();
 		stack.pop_back();
 
 		double dist = distance(q, current->q, numJoints);
@@ -390,9 +390,9 @@ Node* nearestNeighbor(Node* root, double* q, int numJoints) {
 	return nearest;
 }
 
-Node* extend(Node* root, double* q_rand, int numJoints, double* map, int x_size, int y_size) {
+TreeNode* extend(TreeNode* root, double* q_rand, int numJoints, double* map, int x_size, int y_size) {
 	// Find the nearest node in the tree to the random configuration
-	Node* nearest = nearestNeighbor(root, q_rand, numJoints);
+	TreeNode* nearest = nearestNeighbor(root, q_rand, numJoints);
 
 	// Interpolate between the nearest node and the random configuration
 	double* q_new = new double[numJoints];
@@ -403,7 +403,7 @@ Node* extend(Node* root, double* q_rand, int numJoints, double* map, int x_size,
 	// Check if the new configuration is valid
 	if (IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
 		// Insert the new configuration into the tree
-		Node* new_node = insert(root, q_new, 0, numJoints);
+		TreeNode* new_node = insert(root, q_new, 0, numJoints);
         new_node->parent = nearest;
 
 		/// Check if the new configuration is close enough to the random configuration
@@ -419,11 +419,11 @@ Node* extend(Node* root, double* q_rand, int numJoints, double* map, int x_size,
 }
 
 // Function to backtrack from the goal node to the start node and return the path
-vector<Node*> backtrackPath(Node* goal_node) {
-    vector<Node*> path;
+vector<TreeNode*> backtrackPath(TreeNode* goal_node) {
+    vector<TreeNode*> path;
     
     // Start at the goal node and backtrack to the root using the parent pointers
-    Node* current = goal_node;
+    TreeNode* current = goal_node;
     while (current != nullptr) {
         path.push_back(current);  // Add the current node to the path
         current = current->parent;  // Move to the parent node
@@ -522,8 +522,8 @@ static void plannerRRT(
         return;
     }
 
-	Node* root = insert(nullptr, armstart_anglesV_rad, 0, numofDOFs);
-	Node* goal_node = nullptr;
+	TreeNode* root = insert(nullptr, armstart_anglesV_rad, 0, numofDOFs);
+	TreeNode* goal_node = nullptr;
 
 	for (int i=0; i <= numofsamples; i++){
 		cout << "Sample " << i << endl;
@@ -533,7 +533,7 @@ static void plannerRRT(
 		}
 		cout << "Random q generated" << endl;
 		// Try to extend the tree toward the random sample
-        Node* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size);
+        TreeNode* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size);
         
         // Check if the goal has been reached (new_node is close to the goal)
         if (new_node && distance(new_node->q, armgoal_anglesV_rad, numofDOFs) < 0.1) {
@@ -548,7 +548,7 @@ static void plannerRRT(
     if (goal_node) {
 		cout << "Goal node reached" << endl;
         // Call the backtrackPath function to retrieve the path from start to goal
-        vector<Node*> path = backtrackPath(goal_node);
+        vector<TreeNode*> path = backtrackPath(goal_node);
 
         // Allocate memory for the plan and store the path
         // *planlength = path.size();
