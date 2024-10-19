@@ -352,19 +352,19 @@ TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
         // If smaller, insert into the left subtree
         if (root->leftchild == nullptr) {
             root->leftchild = new TreeNode(q_copy, root);
-			cout << "Left node inserted" << endl;
+			// cout << "Left node inserted" << endl;
         } else {
             insert(root->leftchild, q_copy, depth + 1, numJoints);
-			cout << "Left node inserted" << endl;
+			// cout << "Left node inserted" << endl;
         }
     } else {
         // If larger or equal, insert into the right subtree
         if (root->rightchild == nullptr) {
-			cout << "Right node inserted" << endl;
+			// cout << "Right node inserted" << endl;
             root->rightchild = new TreeNode(q_copy, root);
         } else {
             insert(root->rightchild, q_copy, depth + 1, numJoints);
-			cout << "Right node inserted" << endl;
+			// cout << "Right node inserted" << endl;
         }
     }
 
@@ -425,11 +425,11 @@ TreeNode* extend(TreeNode* root, double* q_rand, int numJoints, double* map, int
 
 		/// Check if the new configuration is close enough to the random configuration
         if (configDistance(q_new, q_rand, numJoints) < 0.1) {
-			cout << "New node extended" << endl;
+			// cout << "New node extended" << endl;
             return new_node;  // Return the new node if it's close to the random point
         }
     } else {
-		cout << "New node not extended" << endl;
+		// cout << "New node not extended" << endl;
 	}
 
     return nullptr;  // Return nullptr if the extension failed or no goal was reached
@@ -623,6 +623,7 @@ static void plannerRRT(
             dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
     }
     int numofsamples = (int)(dist/(PI/5000));
+	numofsamples = 100000;
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
@@ -633,10 +634,10 @@ static void plannerRRT(
 	TreeNode* goal_node = nullptr;
 
 	for (int i=0; i <= numofsamples; i++){
-		cout << "Sample " << i << endl;
+		// cout << "Sample " << i << endl;
 		double* q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
 		
-		cout << "Random q generated" << endl;
+		// cout << "Random q generated" << endl;
 		// Try to extend the tree toward the random sample
         TreeNode* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size);
         
