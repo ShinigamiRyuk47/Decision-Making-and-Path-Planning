@@ -299,6 +299,7 @@ int IsValidArmConfiguration(double* angles, int numofDOFs, double*	map,
 	return 1;
 }
 
+//**********************************************RRT Helper fcns Start****************************************************//
 struct TreeNode {
 	double* q;
 	TreeNode* parent;
@@ -307,7 +308,6 @@ struct TreeNode {
 	TreeNode(double* q, TreeNode* parent= nullptr, TreeNode* leftchild= nullptr, TreeNode* rightchild= nullptr) : q(q), parent(parent),  leftchild(leftchild), rightchild(rightchild){}
 };
 
-// Defining helper functions for the RRT planner
 // Function to insert a new configuration (joint angles) into the KD-Tree
 TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
     // If the tree is empty, the new node becomes the root
@@ -436,6 +436,7 @@ vector<TreeNode*> backtrackPath(TreeNode* goal_node) {
 
     return path;  // Return the path from start to goal
 }
+//*****************************************RRT Helper fcns End************************************************//
 
 //*******************************************************************************************************************//
 //                                                                                                                   //
