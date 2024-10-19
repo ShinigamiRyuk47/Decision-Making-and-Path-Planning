@@ -411,7 +411,9 @@ Node* extend(Node* root, double* q_rand, int numJoints, double* map, int x_size,
 			cout << "New node extended" << endl;
             return new_node;  // Return the new node if it's close to the random point
         }
-    }
+    } else {
+		cout << "New node not extended" << endl;
+	}
 
     return nullptr;  // Return nullptr if the extension failed or no goal was reached
 }
@@ -627,7 +629,23 @@ static void plannerPRM(
     int *planlength)
 {
     /* TODO: Replace with your implementation */
-    planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+    // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+	//no plan by default
+	*plan = NULL;
+	*planlength = 0;
+		
+
+    double dist = 0;
+    for (int j = 0; j < numofDOFs; j++){
+        if(dist < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
+            dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
+    }
+    int numofsamples = (int)(dist/(PI/5000));
+	cout << "Number of samples: " << numofsamples << endl;
+    if(numofsamples < 2){
+        printf("the arm is already at the goal\n");
+        return;
+    
 }
 
 //*******************************************************************************************************************//
