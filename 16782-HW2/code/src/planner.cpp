@@ -349,11 +349,23 @@ TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
     return root;  // Return the root to maintain tree structure
 }
 
-double gen_random_state(double lower_bound, double upper_bound) {
+double gen_rand_num(double lower_bound, double upper_bound) {
 	std::random_device rd;
 	std::mt19937 gen(rd());
 	std::uniform_real_distribution<> dis(lower_bound, upper_bound);
 	return dis(gen);
+}
+
+double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
+	double* q = new double[numofDOFs];
+	do
+	{
+		for (int i = 0; i < numofDOFs; i++) {
+		q[i] = gen_rand_num(0, 2*PI);
+	}
+	} while (!IsValidArmConfiguration(q, numofDOFs, map, x_size, y_size));
+	
+	return q;
 }
 
 double distance(double* q1, double* q2, int numJoints) {
@@ -399,7 +411,7 @@ TreeNode* extend(TreeNode* root, double* q_rand, int numJoints, double* map, int
 	// Interpolate between the nearest node and the random configuration
 	double* q_new = new double[numJoints];
 	for (int i = 0; i < numJoints; i++) {
-		q_new[i] = nearest->q[i] + gen_random_state(-0.1, 0.1);
+		q_new[i] = nearest->q[i] + gen_rand_num(-0.1, 0.1);
 	}
 
 	// Check if the new configuration is valid
@@ -437,6 +449,15 @@ vector<TreeNode*> backtrackPath(TreeNode* goal_node) {
     return path;  // Return the path from start to goal
 }
 //*****************************************RRT Helper fcns End************************************************//
+
+//******************************************PRM Helper fcns Start*********************************************//
+// Structure for storing graph nodes
+struct GraphNode {
+    double* q;   // Configuration (joint angles)
+    vector<GraphNode*> neighbors; // Neighboring nodes in the graph
+    GraphNode(double* q) : q(q) {}
+};
+
 
 //*******************************************************************************************************************//
 //                                                                                                                   //
@@ -530,10 +551,8 @@ static void plannerRRT(
 
 	for (int i=0; i <= numofsamples; i++){
 		cout << "Sample " << i << endl;
-		double* q_rand = new double[numofDOFs];
-		for (int j=0; j < numofDOFs; j++){
-			q_rand[j] = gen_random_state(0, 2*PI);
-		}
+		double* q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+		
 		cout << "Random q generated" << endl;
 		// Try to extend the tree toward the random sample
         TreeNode* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size);
@@ -650,7 +669,24 @@ static void plannerPRM(
         return;
 	}
 
+	double connection_radius = 5.0; // Maximum connection distance
 
+	// Step 1: Build Roadmap (Sample valid configurations and connect them)
+    vector<GraphNode*> roadmap;
+
+	// Add the start and goal as nodes in the roadmap
+    GraphNode* startNode = new GraphNode(armstart_anglesV_rad);
+    GraphNode* goalNode = new GraphNode(armgoal_anglesV_rad);
+    roadmap.push_back(startNode);
+    roadmap.push_back(goalNode);
+
+	// Add random samples to the roadmap
+	for (int i = 0; i < numofsamples; i++) {
+		cout << "Sample " << i << endl;
+		double* q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+		roadmap.push_back(new GraphNode(q_rand));
+		delete[] q_rand;
+	}
 }
 
 //*******************************************************************************************************************//
