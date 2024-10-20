@@ -646,11 +646,11 @@ static void plannerRRT(
 	//no plan by default
 	*plan = NULL;
 	*planlength = 0;
-		
 
-	int numofsamples = 10000;
-	double goal_bias = 0.1;  // Probability of sampling the goal
+	int numofsamples = (int)1e6;
+	double goal_bias = 0.9;  // Probability of sampling the goal
     double step_size = 0.1;  // Reduced step size for finer movements
+	double goal_threshold = 5;
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
@@ -684,7 +684,7 @@ static void plannerRRT(
         TreeNode* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size, step_size);
         
         // Check if the goal has been reached (new_node is close to the goal)
-        if (new_node && configDistance(new_node->q, armgoal_anglesV_rad, numofDOFs) < 0.1) {
+        if (new_node && configDistance(new_node->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
             goal_node = new_node;
 			cout << "Goal reached at iteration " << i << endl;
             break;
