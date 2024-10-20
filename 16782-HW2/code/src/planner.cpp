@@ -331,46 +331,49 @@ struct TreeNode {
 	TreeNode(double* q, TreeNode* parent= nullptr, TreeNode* leftchild= nullptr, TreeNode* rightchild= nullptr) : q(q), parent(parent),  leftchild(leftchild), rightchild(rightchild){}
 };
 
-// Function to insert a new configuration (joint angles) into the KD-Tree
 TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
-    // If the tree is empty, the new node becomes the root
-	double* q_copy = new double[numJoints];
-
-	for (int i = 0; i < numJoints; i++) {
-		q_copy[i] = q[i];
-	}
-
+    // If the tree is empty, create a new root node
     if (root == nullptr) {
-		cout << "Root node inserted" << endl;
-        return new TreeNode(q_copy);
+        double* q_copy = new double[numJoints];
+        for (int i = 0; i < numJoints; i++) {
+            q_copy[i] = q[i];
+        }
+        TreeNode* newNode = new TreeNode(q_copy);
+        cout << "Root node inserted" << endl;
+        return newNode;
     }
 
     // Determine the current axis (based on the depth, alternating between joint angles)
     int axis = depth % numJoints;
 
     // Compare the new configuration based on the current axis (joint angle)
-    if (q_copy[axis] < root->q[axis]) {
+    if (q[axis] < root->q[axis]) {
         // If smaller, insert into the left subtree
         if (root->leftchild == nullptr) {
+            double* q_copy = new double[numJoints];
+            for (int i = 0; i < numJoints; i++) {
+                q_copy[i] = q[i];
+            }
             root->leftchild = new TreeNode(q_copy, root);
-			// cout << "Left node inserted" << endl;
+            cout << "Left node inserted" << endl;
+            return root->leftchild;
         } else {
-            insert(root->leftchild, q_copy, depth + 1, numJoints);
-			// cout << "Left node inserted" << endl;
+            return insert(root->leftchild, q, depth + 1, numJoints);
         }
     } else {
         // If larger or equal, insert into the right subtree
         if (root->rightchild == nullptr) {
-			// cout << "Right node inserted" << endl;
+            double* q_copy = new double[numJoints];
+            for (int i = 0; i < numJoints; i++) {
+                q_copy[i] = q[i];
+            }
             root->rightchild = new TreeNode(q_copy, root);
+            cout << "Right node inserted" << endl;
+            return root->rightchild;
         } else {
-            insert(root->rightchild, q_copy, depth + 1, numJoints);
-			// cout << "Right node inserted" << endl;
+            return insert(root->rightchild, q, depth + 1, numJoints);
         }
     }
-
-    delete[] q_copy;    
-    return root;  // Return the root to maintain tree structure
 }
 
 // TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
