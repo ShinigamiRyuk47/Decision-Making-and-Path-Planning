@@ -423,6 +423,10 @@ TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints, int level, T
 TreeNode* extend(TreeNode* root, double* q_rand, int numJoints, double* map, int x_size, int y_size, double epsilon) {
 	// Find the nearest node in the tree to the random configuration
 	TreeNode* nearest = nearestNeighbor(root, q_rand, numJoints, 0);
+	if (!nearest) {
+            cout << "Failed to find nearest neighbor" << endl;
+            return nullptr;
+        }
 
 	// Interpolate between the nearest node and the random configuration
 	double* q_new = new double[numJoints];
@@ -463,6 +467,20 @@ vector<TreeNode*> backtrackPath(TreeNode* goal_node) {
     std::reverse(path.begin(), path.end());
 
     return path;  // Return the path from start to goal
+}
+
+void deleteTree(TreeNode* node) {
+    if (node == nullptr) {
+        return;
+    }
+
+    // Recursively delete left and right subtrees
+    deleteTree(node->leftchild);
+    deleteTree(node->rightchild);
+
+    // Delete the current node's data and the node itself
+    delete[] node->q;
+    delete node;
 }
 //*****************************************RRT Helper fcns End*******************************************************//
 
@@ -630,67 +648,97 @@ static void plannerRRT(
 	*planlength = 0;
 		
 
-    // double dist = 0;
-    // for (int j = 0; j < numofDOFs; j++){
-    //     if(dist < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
-    //         dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
-    // }
-    // int numofsamples = (int)(dist/(PI/5000));
 	int numofsamples = 10000;
+	double goal_bias = 0.1;  // Probability of sampling the goal
+    double step_size = 0.1;  // Reduced step size for finer movements
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
         return;
     }
 
+	cout << "Initializing RRT..." << endl;
+
 	TreeNode* root = insert(nullptr, armstart_anglesV_rad, 0, numofDOFs);
+	if (!root) {
+        cout << "Failed to create root node" << endl;
+        return;
+    }
 	TreeNode* goal_node = nullptr;
 
 	for (int i=0; i <= numofsamples; i++){
 		// cout << "Sample " << i << endl;
-		double* q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+		double* q_rand;
+		if (((double)rand() / RAND_MAX) < goal_bias) {
+            q_rand = armgoal_anglesV_rad;  // Use the goal configuration
+        } else {
+            q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+			if (!q_rand) {
+                cout << "Failed to generate random configuration" << endl;
+                continue;
+            }
+        }
 		
 		// cout << "Random q generated" << endl;
 		// Try to extend the tree toward the random sample
-        TreeNode* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size, 0.3);
+        TreeNode* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size, step_size);
         
         // Check if the goal has been reached (new_node is close to the goal)
         if (new_node && configDistance(new_node->q, armgoal_anglesV_rad, numofDOFs) < 0.1) {
             goal_node = new_node;
-			delete[] q_rand;  // Free the random configuration memory
+			cout << "Goal reached at iteration " << i << endl;
             break;
         }
-		delete[] q_rand;  // Clean up memory for random configuration
+
+		if (q_rand != armgoal_anglesV_rad) {
+            delete[] q_rand;
+        }
+		
 	}
 
-	// If we reached the goal, backtrack to extract the path
-    if (goal_node) {
-		cout << "Goal node reached" << endl;
-        // Call the backtrackPath function to retrieve the path from start to goal
+	if (goal_node) {
+        cout << "Extracting path..." << endl;
         vector<TreeNode*> path = backtrackPath(goal_node);
+        *planlength = path.size();
 
-        // Allocate memory for the plan and store the path
-        // *planlength = path.size();
-		*planlength = numofsamples;
-		if(*planlength > 0){
-			*plan = (double**)malloc(*planlength * sizeof(double*));
+        if (*planlength > 0) {
+            *plan = (double**)malloc(*planlength * sizeof(double*));
+            if (!*plan) {
+                cout << "Failed to allocate memory for plan" << endl;
+                deleteTree(root);
+                return;
+            }
 
-			for (int i = 0; i < *planlength; i++) {
-				// (*plan)[i] = (double*)malloc(numofDOFs * sizeof(double));
-				(*plan)[i] = new double[numofDOFs];  // Allocate memory for each configuration
-				for (int j = 0; j < numofDOFs; j++) {
-					(*plan)[i][j] = path[i]->q[j];
-				}
-			}
-			cout << "Path found via RRT" << endl;
-			cout << "Number of sampled needed:" << numofsamples << endl;
-			cout << "Path length: " << path.size() << endl;
-		} else {
-			cout << "No path found via RRT" << endl;
-		}
+            for (int i = 0; i < *planlength; i++) {
+                (*plan)[i] = new double[numofDOFs];
+                if (!(*plan)[i]) {
+                    cout << "Failed to allocate memory for plan[" << i << "]" << endl;
+                    // Clean up previously allocated memory
+                    for (int j = 0; j < i; j++) {
+                        delete[] (*plan)[j];
+                    }
+                    free(*plan);
+                    *plan = NULL;
+                    *planlength = 0;
+                    deleteTree(root);
+                    return;
+                }
+                for (int j = 0; j < numofDOFs; j++) {
+                    (*plan)[i][j] = path[i]->q[j];
+                }
+            }
+            cout << "Path found via RRT" << endl;
+            cout << "Path length: " << *planlength << endl;
+        } else {
+            cout << "No valid path found via RRT" << endl;
+        }
     } else {
-        printf("Failed to find a path to the goal via RRT.\n");
+        cout << "Failed to find a path to the goal via RRT." << endl;
     }
+
+    cout << "Cleaning up RRT tree..." << endl;
+    deleteTree(root);
+    cout << "RRT planning completed" << endl;
 }
 
 //*******************************************************************************************************************//
