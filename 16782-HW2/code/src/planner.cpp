@@ -630,13 +630,13 @@ static void plannerRRT(
 	*planlength = 0;
 		
 
-    double dist = 0;
-    for (int j = 0; j < numofDOFs; j++){
-        if(dist < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
-            dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
-    }
-    int numofsamples = (int)(dist/(PI/5000));
-	numofsamples = 100000;
+    // double dist = 0;
+    // for (int j = 0; j < numofDOFs; j++){
+    //     if(dist < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
+    //         dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
+    // }
+    // int numofsamples = (int)(dist/(PI/5000));
+	int numofsamples = 10000;
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
