@@ -379,42 +379,55 @@ double configDistance(double* q1, double* q2, int numJoints) {
 	return sqrt(dist);
 }
 
-TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints) {
-	TreeNode* nearest = root;
-	double min_dist = configDistance(q, root->q, numJoints);
+// Recursive function to find nearest neighbor in a KD-tree
+TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints, int level, TreeNode* bestNode = nullptr, double bestDist = INFINITY) {
+    if (root == nullptr) {
+        return bestNode;
+    }
 
-	std::vector<TreeNode*> stack;
-	stack.push_back(root);
+    // Calculate the distance to the current node
+    double currentDist = configDistance(q, root->q, numJoints);
 
-	while (!stack.empty()) {
-		TreeNode* current = stack.back();
-		stack.pop_back();
+    // Update best node and best distance if current node is closer
+    if (currentDist < bestDist) {
+        bestDist = currentDist;
+        bestNode = root;
+    }
 
-		double dist = configDistance(q, current->q, numJoints);
-		if (dist < min_dist) {
-			min_dist = dist;
-			nearest = current;
-		}
+    // Determine the current dimension to compare (cycling through dimensions)
+    int cutDim = level % numJoints;
 
-		if (current->leftchild != nullptr) {
-			stack.push_back(current->leftchild);
-		}
-		if (current->rightchild != nullptr) {
-			stack.push_back(current->rightchild);
-		}
-	}
+    // Recursively search the closer subtree
+    TreeNode* nextBranch = nullptr;
+    TreeNode* oppositeBranch = nullptr;
 
-	return nearest;
+    if (q[cutDim] < root->q[cutDim]) {
+        nextBranch = root->leftchild;
+        oppositeBranch = root->rightchild;
+    } else {
+        nextBranch = root->rightchild;
+        oppositeBranch = root->leftchild;
+    }
+
+    // Recurse on the side of the tree that is closer to the point
+    bestNode = nearestNeighbor(nextBranch, q, numJoints, level + 1, bestNode, bestDist);
+
+    // If the current best distance crosses the splitting plane, explore the other side
+    if (fabs(q[cutDim] - root->q[cutDim]) < bestDist) {
+        bestNode = nearestNeighbor(oppositeBranch, q, numJoints, level + 1, bestNode, bestDist);
+    }
+
+    return bestNode;
 }
 
-TreeNode* extend(TreeNode* root, double* q_rand, int numJoints, double* map, int x_size, int y_size) {
+TreeNode* extend(TreeNode* root, double* q_rand, int numJoints, double* map, int x_size, int y_size, double epsilon) {
 	// Find the nearest node in the tree to the random configuration
-	TreeNode* nearest = nearestNeighbor(root, q_rand, numJoints);
+	TreeNode* nearest = nearestNeighbor(root, q_rand, numJoints, 0);
 
 	// Interpolate between the nearest node and the random configuration
 	double* q_new = new double[numJoints];
 	for (int i = 0; i < numJoints; i++) {
-		q_new[i] = nearest->q[i] + gen_rand_num(-0.1, 0.1);
+		q_new[i] = nearest->q[i] + epsilon * (q_rand[i] - nearest->q[i]);
 	}
 
 	// Check if the new configuration is valid
@@ -426,12 +439,12 @@ TreeNode* extend(TreeNode* root, double* q_rand, int numJoints, double* map, int
 		/// Check if the new configuration is close enough to the random configuration
         if (configDistance(q_new, q_rand, numJoints) < 0.1) {
 			// cout << "New node extended" << endl;
+			delete[] q_new;  // Clean up memory if the extension is not successful
             return new_node;  // Return the new node if it's close to the random point
         }
-    } else {
-		// cout << "New node not extended" << endl;
-	}
+    }
 
+	delete[] q_new;  // Clean up memory if the extension is not successful
     return nullptr;  // Return nullptr if the extension failed or no goal was reached
 }
 
@@ -639,7 +652,7 @@ static void plannerRRT(
 		
 		// cout << "Random q generated" << endl;
 		// Try to extend the tree toward the random sample
-        TreeNode* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size);
+        TreeNode* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size, 0.3);
         
         // Check if the goal has been reached (new_node is close to the goal)
         if (new_node && configDistance(new_node->q, armgoal_anglesV_rad, numofDOFs) < 0.1) {
