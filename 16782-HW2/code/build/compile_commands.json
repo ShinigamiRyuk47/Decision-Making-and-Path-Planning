@@ -1,0 +1,14 @@
+[
+{
+  "directory": "/home/aditya/Desktop/Path Planning/16782-HW2/code/build",
+  "command": "/usr/bin/g++ -DMAPS_DIR=\"\\\"/home/aditya/Desktop/Path Planning/16782-HW2/code/maps\\\"\" -DOUTPUT_DIR=\"\\\"/home/aditya/Desktop/Path Planning/16782-HW2/code/output\\\"\"  -g -std=gnu++14 -o CMakeFiles/planner.dir/src/planner.cpp.o -c \"/home/aditya/Desktop/Path Planning/16782-HW2/code/src/planner.cpp\"",
+  "file": "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/planner.cpp",
+  "output": "CMakeFiles/planner.dir/src/planner.cpp.o"
+},
+{
+  "directory": "/home/aditya/Desktop/Path Planning/16782-HW2/code/build",
+  "command": "/usr/bin/g++ -DMAPS_DIR=\"\\\"/home/aditya/Desktop/Path Planning/16782-HW2/code/maps\\\"\" -DOUTPUT_DIR=\"\\\"/home/aditya/Desktop/Path Planning/16782-HW2/code/output\\\"\"  -g -std=gnu++14 -o CMakeFiles/verifier.dir/src/verifier.cpp.o -c \"/home/aditya/Desktop/Path Planning/16782-HW2/code/src/verifier.cpp\"",
+  "file": "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/verifier.cpp",
+  "output": "CMakeFiles/verifier.dir/src/verifier.cpp.o"
+}
+]
