@@ -445,7 +445,7 @@ TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints, int level, T
     return bestNode;
 }
 
-TreeNode* extend(TreeNode* root, double* q, double* q_goal, int numJoints, double* map, int x_size, int y_size, double epsilon) {
+TreeNode* extend(TreeNode* root, double* q, int numJoints, double* map, int x_size, int y_size, double epsilon) {
     // Find the nearest neighbor to the random configuration
     TreeNode* nearest = nearestNeighbor(root, q, numJoints, 0);
     if (nearest != nullptr) {
@@ -673,7 +673,7 @@ static void plannerRRT(
 	int numofsamples = (int)1e5;
 	double goal_bias = 0.1;  // Probability of sampling the goal
     double epsilon = 0.1;  // Reduced step size for finer movements
-	double goal_threshold = 0.01;
+	double goal_threshold = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
@@ -699,7 +699,7 @@ static void plannerRRT(
         }
 
 		// Try to extend the tree toward the random sample
-        TreeNode* newNode = extend(root, q_rand, armgoal_anglesV_rad, numofDOFs, map, x_size, y_size, epsilon);
+        TreeNode* newNode = extend(root, q_rand, numofDOFs, map, x_size, y_size, epsilon);
         if (!newNode){
             cout << "Failed to extend tree" << endl;
             continue;
