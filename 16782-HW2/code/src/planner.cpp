@@ -671,9 +671,9 @@ static void plannerRRT(
 	*planlength = 0;
 
 	int numofsamples = (int)1e5;
-	double goal_bias = 0.2;  // Probability of sampling the goal
-    double epsilon = 1;  // Reduced step size for finer movements
-	double goal_threshold = 0.1;
+	double goal_bias = 0.1;  // Probability of sampling the goal
+    double epsilon = 0.1;  // Reduced step size for finer movements
+	double goal_threshold = 0.01;
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
