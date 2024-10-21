@@ -332,54 +332,31 @@ struct TreeNode {
 };
 
 TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
-    // If the tree is empty, create a new root node
+    // Base case: If root is nullptr, create and return a new node
     if (root == nullptr) {
-        double* q_copy = new double[numJoints];
-        for (int i = 0; i < numJoints; i++) {
-            q_copy[i] = q[i];
-        }
-        TreeNode* newNode = new TreeNode(q_copy);
+        root = new TreeNode(q);
         cout << "Root node inserted" << endl;
-        return newNode;
+        return root; // Return the root node
     }
 
-    // Determine the current axis (based on the depth, alternating between joint angles)
-    int axis = depth % numJoints;
-
-    // Compare the new configuration based on the current axis (joint angle)
-    if (q[axis] < root->q[axis]) {
-        // If smaller, insert into the left subtree
+    int cutDim = depth % numJoints;
+    
+    // If the value of q at the current dimension is less than the current node's value, go to the left
+    if (q[cutDim] < root->q[cutDim]) {
         if (root->leftchild == nullptr) {
-            double* q_copy = new double[numJoints];
-            for (int i = 0; i < numJoints; i++) {
-                q_copy[i] = q[i];
-            }
-            root->leftchild = new TreeNode(q_copy, root);
-            cout << "Left node inserted" << endl;
-            return root->leftchild;
+            root->leftchild = new TreeNode(q, root);  // Assign the parent
+            return root->leftchild;  // Return the newly created left child node
         } else {
-            TreeNode* newNode = insert(root->leftchild, q, depth + 1, numJoints);
-            if (newNode != root->leftchild) {
-                root->leftchild = newNode;
-            }
-            return newNode;
+            return insert(root->leftchild, q, depth + 1, numJoints);  // Recur on the left child
         }
-    } else {
-        // If larger or equal, insert into the right subtree
+    }
+    // Otherwise, go to the right
+    else {
         if (root->rightchild == nullptr) {
-            double* q_copy = new double[numJoints];
-            for (int i = 0; i < numJoints; i++) {
-                q_copy[i] = q[i];
-            }
-            root->rightchild = new TreeNode(q_copy, root);
-            cout << "Right node inserted" << endl;
-            return root->rightchild;
+            root->rightchild = new TreeNode(q, root);  // Assign the parent
+            return root->rightchild;  // Return the newly created right child node
         } else {
-            TreeNode* newNode = insert(root->rightchild, q, depth + 1, numJoints);
-            if (newNode != root->rightchild) {
-                root->rightchild = newNode;
-            }
-            return newNode;
+            return insert(root->rightchild, q, depth + 1, numJoints);  // Recur on the right child
         }
     }
 }
@@ -433,34 +410,33 @@ TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints, int level, T
     return bestNode;
 }
 
-
-TreeNode* extend(TreeNode* root, double* q_rand, int numJoints, double* map, int x_size, int y_size, double epsilon) {
-	// Find the nearest node in the tree to the random configuration
-	TreeNode* nearest = nearestNeighbor(root, q_rand, numJoints, 0);
-	if (!nearest) {
-        cout << "Failed to find nearest neighbor" << endl;
-        return nullptr;
-    } else {
-		cout << "Nearest node found" << endl;
-	}
-
-	// Interpolate between the nearest node and the random configuration
-	double* q_new = new double[numJoints];
-	for (int i = 0; i < numJoints; i++) {
-		q_new[i] = nearest->q[i] + epsilon * (q_rand[i] - nearest->q[i]);
-	}
-
-	// Check if the new configuration is valid
-	if (IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
-		// Insert the new configuration into the tree
-		TreeNode* new_node = insert(root, q_new, 0, numJoints);
-        cout << "New node extended" << endl;
-        delete[] q_new; 
-        return new_node;
+TreeNode* extend(TreeNode* root, double* q, double* q_goal, int numJoints, double* map, int x_size, int y_size, double epsilon) {
+    // Find the nearest neighbor to the random configuration
+    TreeNode* nearest = nearestNeighbor(root, q, numJoints, 0);
+    if (nearest != nullptr) {
+        cout << "Nearest neighbor found" << endl;
     }
 
-	delete[] q_new;  // Clean up memory if the extension is not successful
-    return nullptr;  // Return nullptr if the extension failed or no goal was reached
+    // Extend the tree toward the random configuration
+    double* q_new = new double[numJoints];
+    double step = epsilon;
+    do {
+        for (int i = 0; i < numJoints; i++) {
+            q_new[i] = nearest->q[i] + epsilon * (q[i] - nearest->q[i]);
+        }
+        step += epsilon;
+
+        // If new configuration is invalid, return nullptr
+        if (!IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
+            delete[] q_new; // Free memory for invalid configuration
+            return nullptr;
+        }
+    } while (step <= configDistance(nearest->q, q, numJoints));
+
+    // Insert the new configuration into the tree
+    TreeNode* new_node = insert(root, q_new, 0, numJoints);  // Modified insert function will return the new node
+    
+    return new_node; // Return the newly created node
 }
 
 // Function to backtrack from the goal node to the start node and return the path
@@ -671,11 +647,7 @@ static void plannerRRT(
 	cout << "Initializing RRT..." << endl;
 
 	TreeNode* root = insert(nullptr, armstart_anglesV_rad, 0, numofDOFs);
-	if (!root) {
-        cout << "Failed to create root node" << endl;
-        return;
-    }
-	TreeNode* goal_node = nullptr;
+    TreeNode* goal_node = nullptr;
 
 	for (int i=0; i <= numofsamples; i++){
 		cout << "Sample " << i << endl;
@@ -691,19 +663,12 @@ static void plannerRRT(
         }
 
 		// Try to extend the tree toward the random sample
-        TreeNode* new_node = extend(root, q_rand, numofDOFs, map, x_size, y_size, epsilon);
-        
-        // Check if the goal has been reached (new_node is close to the goal)
-        if (configDistance(new_node->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold){
-            goal_node = new_node;
-            cout << "Goal reached at iteration " << i << endl;
+        TreeNode* newNode = extend(root, q_rand, armgoal_anglesV_rad, numofDOFs, map, x_size, y_size, epsilon);
+        if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
+            goal_node = newNode;
+            cout << "Goal reached in tree" << endl;
             break;
         }
-
-		if (q_rand != armgoal_anglesV_rad) {
-            delete[] q_rand;
-        }
-		
 	}
 
 	if (goal_node) {
