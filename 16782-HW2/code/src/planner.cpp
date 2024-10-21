@@ -358,7 +358,11 @@ TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
             cout << "Left node inserted" << endl;
             return root->leftchild;
         } else {
-            return insert(root->leftchild, q, depth + 1, numJoints);
+            TreeNode* newNode = insert(root->leftchild, q, depth + 1, numJoints);
+            if (newNode != root->leftchild) {
+                root->leftchild = newNode;
+            }
+            return newNode;
         }
     } else {
         // If larger or equal, insert into the right subtree
@@ -371,38 +375,14 @@ TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
             cout << "Right node inserted" << endl;
             return root->rightchild;
         } else {
-            return insert(root->rightchild, q, depth + 1, numJoints);
+            TreeNode* newNode = insert(root->rightchild, q, depth + 1, numJoints);
+            if (newNode != root->rightchild) {
+                root->rightchild = newNode;
+            }
+            return newNode;
         }
     }
 }
-
-// TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
-//     if (root == nullptr) {
-//         double* q_copy = new double[numJoints];
-//         for (int i = 0; i < numJoints; i++) {
-//             q_copy[i] = q[i];
-//         }
-//         return new TreeNode(q_copy);
-//     }
-
-//     int axis = depth % numJoints;
-
-//     if (q[axis] < root->q[axis]) {
-//         root->leftchild = insert(root->leftchild, q, depth + 1, numJoints);
-//         if (root->leftchild->parent == nullptr) {
-//             root->leftchild->parent = root;
-//         }
-//     } else {
-//         root->rightchild = insert(root->rightchild, q, depth + 1, numJoints);
-//         if (root->rightchild->parent == nullptr) {
-//             root->rightchild->parent = root;
-//         }
-//     }
-
-//     cout << "Node inserted" << endl;
-//     return root;
-// }
-
 
 double configDistance(double* q1, double* q2, int numJoints) {
 	double dist = 0;
@@ -477,14 +457,6 @@ TreeNode* extend(TreeNode* root, double* q_rand, int numJoints, double* map, int
         cout << "New node extended" << endl;
         delete[] q_new; 
         return new_node;
-        // new_node->parent = nearest;
-
-		// /// Check if the new configuration is close enough to the random configuration
-        // if (configDistance(q_new, q_rand, numJoints) < 5) {
-		// 	cout << "New node extended" << endl;
-		// 	delete[] q_new;  // Clean up memory if the extension is not successful
-        //     return new_node;  // Return the new node if it's close to the random point
-        // }
     }
 
 	delete[] q_new;  // Clean up memory if the extension is not successful
