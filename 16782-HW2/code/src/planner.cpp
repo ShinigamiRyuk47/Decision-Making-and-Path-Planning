@@ -339,25 +339,60 @@ TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
         return root; // Return the root node which is the newly created node
     }
 
-    int cutDim = depth % numJoints;
+    // int cutDim = depth % numJoints;
     
-    // If the value of q at the current dimension is less than the current node's value, go to the left
-    if (q[cutDim] < root->q[cutDim]) {
-        if (root->leftchild == nullptr) {
-            root->leftchild = new TreeNode(q, root);  // Assign the parent
-            return root->leftchild;  // Return the newly created left child node
+    // // If the value of q at the current dimension is less than the current node's value, go to the left
+    // if (q[cutDim] < root->q[cutDim]) {
+    //     if (root->leftchild == nullptr) {
+    //         root->leftchild = new TreeNode(q, root);  // Assign the parent
+    //         return root->leftchild;  // Return the newly created left child node
+    //     } else {
+    //         return insert(root->leftchild, q, depth + 1, numJoints);  // Recur on the left child
+    //     }
+    // }
+    // // Otherwise, go to the right
+    // else {
+    //     if (root->rightchild == nullptr) {
+    //         root->rightchild = new TreeNode(q, root);  // Assign the parent
+    //         return root->rightchild;  // Return the newly created right child node
+    //     } else {
+    //         return insert(root->rightchild, q, depth + 1, numJoints);  // Recur on the right child
+    //     }
+    // }
+
+    TreeNode* current = root;  // Pointer to traverse the tree
+    TreeNode* parent = nullptr; // Pointer to store the parent of the current node
+    int currentDepth = depth;   // Maintain current depth to calculate the cutting dimension
+
+    while (current != nullptr) {
+        int cutDim = currentDepth % numJoints;  // Determine the cutting dimension
+        parent = current;  // Keep track of the parent node
+
+        // Compare q[cutDim] to decide whether to go left or right
+        if (q[cutDim] < current->q[cutDim]) {
+            // Move to the left child
+            current = current->leftchild;
         } else {
-            return insert(root->leftchild, q, depth + 1, numJoints);  // Recur on the left child
+            // Move to the right child
+            current = current->rightchild;
         }
+
+        // Increase the depth at each level
+        currentDepth++;
     }
-    // Otherwise, go to the right
-    else {
-        if (root->rightchild == nullptr) {
-            root->rightchild = new TreeNode(q, root);  // Assign the parent
-            return root->rightchild;  // Return the newly created right child node
-        } else {
-            return insert(root->rightchild, q, depth + 1, numJoints);  // Recur on the right child
-        }
+
+    // Now `parent` points to the node where we need to insert the new node
+    int cutDim = (currentDepth - 1) % numJoints;  // Get the correct dimension at this depth
+
+    // Insert the new node as either the left or right child
+    if (q[cutDim] < parent->q[cutDim]) {
+        parent->leftchild = new TreeNode(q, parent);  // Insert as the left child
+        cout << "Left child node inserted" << endl;
+        return parent->leftchild;  // Return the inserted node
+    } else {
+        parent->rightchild = new TreeNode(q, parent);  // Insert as the right child
+        cout << "Right child node inserted" << endl;
+        return parent->rightchild;  // Return the inserted node
     }
 }
 
@@ -635,9 +670,9 @@ static void plannerRRT(
 	*plan = NULL;
 	*planlength = 0;
 
-	int numofsamples = (int)5*1e4;
-	double goal_bias = 0.1;  // Probability of sampling the goal
-    double epsilon = 3;  // Reduced step size for finer movements
+	int numofsamples = (int)1e5;
+	double goal_bias = 0.2;  // Probability of sampling the goal
+    double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
@@ -717,7 +752,7 @@ static void plannerRRT(
     }
 
     cout << "Cleaning up RRT tree..." << endl;
-    deleteTree(root);
+    // deleteTree(root);
     cout << "RRT planning completed" << endl;
 }
 
