@@ -336,7 +336,7 @@ TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
     if (root == nullptr) {
         root = new TreeNode(q);
         cout << "Root node inserted" << endl;
-        return root; // Return the root node
+        return root; // Return the root node which is the newly created node
     }
 
     int cutDim = depth % numJoints;
@@ -424,18 +424,19 @@ TreeNode* extend(TreeNode* root, double* q, double* q_goal, int numJoints, doubl
         for (int i = 0; i < numJoints; i++) {
             q_new[i] = nearest->q[i] + epsilon * (q[i] - nearest->q[i]);
         }
-        step += epsilon;
 
         // If new configuration is invalid, return nullptr
         if (!IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
-            delete[] q_new; // Free memory for invalid configuration
+            // Completely scrap that q_rand and generate a new one
+            delete[] q_new;
             return nullptr;
         }
+        step += epsilon;
     } while (step <= configDistance(nearest->q, q, numJoints));
 
     // Insert the new configuration into the tree
-    TreeNode* new_node = insert(root, q_new, 0, numJoints);  // Modified insert function will return the new node
-    
+    TreeNode* new_node = insert(root, q_new, 0, numJoints);  
+
     return new_node; // Return the newly created node
 }
 
@@ -664,6 +665,10 @@ static void plannerRRT(
 
 		// Try to extend the tree toward the random sample
         TreeNode* newNode = extend(root, q_rand, armgoal_anglesV_rad, numofDOFs, map, x_size, y_size, epsilon);
+        if (!newNode){
+            cout << "Failed to extend tree" << endl;
+            continue;
+        }
         if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
             goal_node = newNode;
             cout << "Goal reached in tree" << endl;
