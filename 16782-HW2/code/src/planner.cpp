@@ -492,6 +492,7 @@ vector<TreeNode*> backtrackPath(TreeNode* goal_node) {
     return path;  // Return the path from start to goal
 }
 
+
 void deleteTree(TreeNode* node) {
     if (node == nullptr) {
         return;
@@ -502,9 +503,15 @@ void deleteTree(TreeNode* node) {
     deleteTree(node->rightchild);
 
     // Delete the current node's data and the node itself
-    delete[] node->q;
+    if (node->q != nullptr) {
+        delete[] node->q;  // Ensure q was dynamically allocated with new[]
+        node->q = nullptr; // Avoid dangling pointer
+    }
+
     delete node;
+    node = nullptr;  // Set to nullptr to prevent dangling pointer
 }
+
 //*****************************************RRT Helper fcns End*******************************************************//
 
 //******************************************PRM Helper fcns Start****************************************************//
@@ -674,7 +681,6 @@ static void plannerRRT(
 	double goal_bias = 0.2;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 0.1;
-    bool goal_reached = false;
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
@@ -708,13 +714,13 @@ static void plannerRRT(
         if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
             // Set newNode as the parent of the goal_node
             goal_node = new TreeNode(armgoal_anglesV_rad, newNode);
-            goal_reached = true;
+            // goal_node = newNode;
             cout << "Goal reached in tree" << endl;
             break;
         }
 	}
 
-	if (goal_reached) {
+	if (goal_node) {
         cout << "Extracting path..." << endl;
         vector<TreeNode*> path = backtrackPath(goal_node);
         *planlength = path.size();
@@ -755,8 +761,6 @@ static void plannerRRT(
         planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
-    cout << "Cleaning up RRT tree..." << endl;
-    deleteTree(root);
     cout << "RRT planning completed" << endl;
 }
 
