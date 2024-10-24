@@ -683,7 +683,7 @@ static void plannerRRT(
 	cout << "Initializing RRT..." << endl;
 
 	TreeNode* root = insert_KDtree_node(nullptr, armstart_anglesV_rad, 0, numofDOFs);
-    TreeNode* goal_node = nullptr;
+    TreeNode* goal_node = new TreeNode(armgoal_anglesV_rad);
 
 	for (int i=0; i <= numofsamples; i++){
 		cout << "Sample " << i << endl;
