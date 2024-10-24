@@ -331,7 +331,7 @@ struct TreeNode {
 	TreeNode(double* q, TreeNode* parent= nullptr, TreeNode* leftchild= nullptr, TreeNode* rightchild= nullptr) : q(q), parent(parent),  leftchild(leftchild), rightchild(rightchild){}
 };
 
-TreeNode* insert(TreeNode* root, double* q, int depth, int numJoints) {
+TreeNode* insert_KDtree_node(TreeNode* root, double* q, int depth, int numJoints) {
     // Base case: If root is nullptr, create and return a new node
     if (root == nullptr) {
         root = new TreeNode(q);
@@ -445,7 +445,7 @@ TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints, int level, T
     return bestNode;
 }
 
-TreeNode* extend(TreeNode* root, double* q, int numJoints, double* map, int x_size, int y_size, double epsilon) {
+TreeNode* extend_KDtree(TreeNode* root, double* q, int numJoints, double* map, int x_size, int y_size, double epsilon) {
     // Find the nearest neighbor to the random configuration
     TreeNode* nearest = nearestNeighbor(root, q, numJoints, 0);
     if (nearest != nullptr) {
@@ -470,7 +470,7 @@ TreeNode* extend(TreeNode* root, double* q, int numJoints, double* map, int x_si
     } while (step <= configDistance(nearest->q, q, numJoints));
 
     // Insert the new configuration into the tree
-    TreeNode* new_node = insert(root, q_new, 0, numJoints);  
+    TreeNode* new_node = insert_KDtree_node(root, q_new, 0, numJoints);  
 
     return new_node; // Return the newly created node
 }
@@ -672,7 +672,7 @@ static void plannerRRT(
 
 	int numofsamples = (int)1e5;
 	double goal_bias = 0.2;  // Probability of sampling the goal
-    double epsilon = 0.5;  // Reduced step size for finer movements
+    double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 0.2;
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
@@ -682,7 +682,7 @@ static void plannerRRT(
 
 	cout << "Initializing RRT..." << endl;
 
-	TreeNode* root = insert(nullptr, armstart_anglesV_rad, 0, numofDOFs);
+	TreeNode* root = insert_KDtree_node(nullptr, armstart_anglesV_rad, 0, numofDOFs);
     TreeNode* goal_node = nullptr;
 
 	for (int i=0; i <= numofsamples; i++){
@@ -699,13 +699,13 @@ static void plannerRRT(
         }
 
 		// Try to extend the tree toward the random sample
-        TreeNode* newNode = extend(root, q_rand, numofDOFs, map, x_size, y_size, epsilon);
+        TreeNode* newNode = extend_KDtree(root, q_rand, numofDOFs, map, x_size, y_size, epsilon);
         if (!newNode){
             cout << "Failed to extend tree" << endl;
             continue;
         }
         if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
-            goal_node = insert(root, armgoal_anglesV_rad, 0, numofDOFs);
+            // goal_node = insert_KDtree_node(root, armgoal_anglesV_rad, 0, numofDOFs);
             // Set newNode as the parent of the goal_node
             goal_node->parent = newNode;
             cout << "Goal reached in tree" << endl;
@@ -726,7 +726,7 @@ static void plannerRRT(
                 return;
             }
 
-            for (int i = 0; i < *planlength; i++) {
+            for (int i = 0; i <= *planlength; i++) {
                 (*plan)[i] = new double[numofDOFs];
                 if (!(*plan)[i]) {
                     cout << "Failed to allocate memory for plan[" << i << "]" << endl;
