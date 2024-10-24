@@ -751,10 +751,11 @@ static void plannerRRT(
         }
     } else {
         cout << "Failed to find a path to the goal via RRT." << endl;
+        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
     cout << "Cleaning up RRT tree..." << endl;
-    // deleteTree(root);
+    deleteTree(root);
     cout << "RRT planning completed" << endl;
 }
 
