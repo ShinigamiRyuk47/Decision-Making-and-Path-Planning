@@ -678,7 +678,7 @@ static void plannerRRT(
 	*planlength = 0;
 
 	int numofsamples = (int)1e5;
-	double goal_bias = 0.2;  // Probability of sampling the goal
+	double goal_bias = 0.1;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
@@ -758,7 +758,7 @@ static void plannerRRT(
         }
     } else {
         cout << "Failed to find a path to the goal via RRT." << endl;
-        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
     cout << "RRT planning completed" << endl;
