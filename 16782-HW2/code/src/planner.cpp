@@ -758,7 +758,7 @@ static void plannerRRT(
         }
     } else {
         cout << "Failed to find a path to the goal via RRT." << endl;
-        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
     cout << "RRT planning completed" << endl;
@@ -781,7 +781,67 @@ static void plannerRRTConnect(
     int *planlength)
 {
     /* TODO: Replace with your implementation */
-    planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+    // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+
+    //no plan by default
+	*plan = NULL;
+	*planlength = 0;
+
+	int numofsamples = (int)1e5;
+	double sampling_bias = 0.1;  // Probability of sampling the goal
+    double epsilon = 1;  // Reduced step size for finer movements
+	double target_threshold = 0.1;
+	cout << "Number of samples: " << numofsamples << endl;
+    if(numofsamples < 2){
+        printf("the arm is already at the goal\n");
+        return;
+    }
+
+	cout << "Initializing RRT Connect..." << endl;
+
+    TreeNode* start_root = insert_KDtree_node(nullptr, armstart_anglesV_rad, 0, numofDOFs);
+    TreeNode* goal_root = insert_KDtree_node(nullptr, armgoal_anglesV_rad, 0, numofDOFs);
+
+    for (int i=0; i <= numofsamples; i++){
+		cout << "Sample " << i << endl;
+		double* q_rand_s;
+        double* q_rand_g;
+
+		if (((double)rand() / RAND_MAX) < sampling_bias) {
+            q_rand_s = armgoal_anglesV_rad;  // Use the goal configuration
+        } else {
+            q_rand_s = gen_rand_config(numofDOFs, map, x_size, y_size);
+			if (!q_rand_s) {
+                cout << "Failed to generate random configuration" << endl;
+                continue;
+            }
+        }
+
+        if (((double)rand() / RAND_MAX) < sampling_bias) {
+            q_rand_g = armstart_anglesV_rad;  // Use the goal configuration
+        } else {
+            q_rand_g = gen_rand_config(numofDOFs, map, x_size, y_size);
+			if (!q_rand_g) {
+                cout << "Failed to generate random configuration" << endl;
+                continue;
+            }
+        }
+
+		// Try to extend the tree toward the random sample
+        TreeNode* newNode_s = extend_KDtree(start_root, q_rand_s, numofDOFs, map, x_size, y_size, epsilon);
+        TreeNode* newNode_g = extend_KDtree(goal_root, q_rand_g, numofDOFs, map, x_size, y_size, epsilon);
+        if (!newNode_s or !newNode_g){
+            cout << "Failed to extend tree" << endl;
+            continue;
+        }
+        if (configDistance(newNode_s->q, newNode_g->q, numofDOFs) < target_threshold) {
+            // Set newNode as the parent of the goal_node
+            goal_node = new TreeNode(armgoal_anglesV_rad, newNode);
+            // goal_node = newNode;
+            cout << "Goal reached in tree" << endl;
+            break;
+        }
+	}
 }
 
 //*******************************************************************************************************************//
