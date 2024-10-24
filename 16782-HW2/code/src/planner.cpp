@@ -387,11 +387,11 @@ TreeNode* insert_KDtree_node(TreeNode* root, double* q, int depth, int numJoints
     // Insert the new node as either the left or right child
     if (q[cutDim] < parent->q[cutDim]) {
         parent->leftchild = new TreeNode(q, parent);  // Insert as the left child
-        cout << "Left child node inserted" << endl;
+        // cout << "Left child node inserted" << endl;
         return parent->leftchild;  // Return the inserted node
     } else {
         parent->rightchild = new TreeNode(q, parent);  // Insert as the right child
-        cout << "Right child node inserted" << endl;
+        // cout << "Right child node inserted" << endl;
         return parent->rightchild;  // Return the inserted node
     }
 }
@@ -448,8 +448,9 @@ TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints, int level, T
 TreeNode* extend_KDtree(TreeNode* root, double* q, int numJoints, double* map, int x_size, int y_size, double epsilon) {
     // Find the nearest neighbor to the random configuration
     TreeNode* nearest = nearestNeighbor(root, q, numJoints, 0);
-    if (nearest != nullptr) {
-        cout << "Nearest neighbor found" << endl;
+    if (nearest == nullptr) {
+        cout << "Nearest neighbor not found" << endl;
+        return nullptr;
     }
 
     // Extend the tree toward the random configuration
@@ -790,7 +791,7 @@ static void plannerRRTConnect(
 	*planlength = 0;
 
 	int numofsamples = (int)1e5;
-	double sampling_bias = 0.1;  // Probability of sampling the goal
+	double sampling_bias = 0.2;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
 	double target_threshold = 0.1;
     bool path_found = false;
@@ -814,19 +815,11 @@ static void plannerRRTConnect(
 
 		if (((double)rand() / RAND_MAX) < sampling_bias) {
             q_rand_s = armgoal_anglesV_rad;  // Use the goal configuration
+            q_rand_g = armstart_anglesV_rad;
         } else {
             q_rand_s = gen_rand_config(numofDOFs, map, x_size, y_size);
-			if (!q_rand_s) {
-                cout << "Failed to generate random configuration" << endl;
-                continue;
-            }
-        }
-
-        if (((double)rand() / RAND_MAX) < sampling_bias) {
-            q_rand_g = armstart_anglesV_rad;  // Use the goal configuration
-        } else {
             q_rand_g = gen_rand_config(numofDOFs, map, x_size, y_size);
-			if (!q_rand_g) {
+			if (!q_rand_s || !q_rand_g) {
                 cout << "Failed to generate random configuration" << endl;
                 continue;
             }
@@ -868,6 +861,7 @@ static void plannerRRTConnect(
 
         // Convert the path to the plan array format
         *planlength = full_path.size();
+
         *plan = (double**)malloc(*planlength * sizeof(double*));
         for (int i = 0; i < *planlength; i++) {
             (*plan)[i] = new double[numofDOFs];
@@ -880,6 +874,7 @@ static void plannerRRTConnect(
         cout << "Path length: " << *planlength << endl;
     } else {
         cout << "Failed to find a path to the goal vis RRT Connect" << endl;
+        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 }
 
