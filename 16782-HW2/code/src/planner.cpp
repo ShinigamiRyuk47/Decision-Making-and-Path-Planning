@@ -673,7 +673,8 @@ static void plannerRRT(
 	int numofsamples = (int)1e5;
 	double goal_bias = 0.2;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
-	double goal_threshold = 0.2;
+	double goal_threshold = 0.1;
+    bool goal_reached = false;
 	cout << "Number of samples: " << numofsamples << endl;
     if(numofsamples < 2){
         printf("the arm is already at the goal\n");
@@ -683,7 +684,7 @@ static void plannerRRT(
 	cout << "Initializing RRT..." << endl;
 
 	TreeNode* root = insert_KDtree_node(nullptr, armstart_anglesV_rad, 0, numofDOFs);
-    TreeNode* goal_node = new TreeNode(armgoal_anglesV_rad);
+    TreeNode* goal_node = nullptr;
 
 	for (int i=0; i <= numofsamples; i++){
 		cout << "Sample " << i << endl;
@@ -705,15 +706,15 @@ static void plannerRRT(
             continue;
         }
         if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
-            // goal_node = insert_KDtree_node(root, armgoal_anglesV_rad, 0, numofDOFs);
             // Set newNode as the parent of the goal_node
-            goal_node->parent = newNode;
+            goal_node = new TreeNode(armgoal_anglesV_rad, newNode);
+            goal_reached = true;
             cout << "Goal reached in tree" << endl;
             break;
         }
 	}
 
-	if (goal_node) {
+	if (goal_reached) {
         cout << "Extracting path..." << endl;
         vector<TreeNode*> path = backtrackPath(goal_node);
         *planlength = path.size();
@@ -726,7 +727,7 @@ static void plannerRRT(
                 return;
             }
 
-            for (int i = 0; i <= *planlength; i++) {
+            for (int i = 0; i < *planlength; i++) {
                 (*plan)[i] = new double[numofDOFs];
                 if (!(*plan)[i]) {
                     cout << "Failed to allocate memory for plan[" << i << "]" << endl;
