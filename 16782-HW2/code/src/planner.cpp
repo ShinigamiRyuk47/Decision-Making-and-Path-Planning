@@ -687,10 +687,6 @@ static void plannerRRT(
 	double goal_threshold = 0.1;
     double step = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
-    if(numofsamples < 2){
-        printf("the arm is already at the goal\n");
-        return;
-    }
 
 	cout << "Initializing RRT..." << endl;
 
@@ -698,8 +694,10 @@ static void plannerRRT(
     TreeNode* goal_node = nullptr;
 
 	for (int i=0; i <= numofsamples; i++){
+
 		cout << "Sample " << i << endl;
 		double* q_rand;
+
 		if (((double)rand() / RAND_MAX) < goal_bias) {
             q_rand = armgoal_anglesV_rad;  // Use the goal configuration
         } else {
@@ -724,7 +722,7 @@ static void plannerRRT(
             break;
         }
 
-        if (q_rand != armgoal_anglesV_rad) free(q_rand);
+        // if (q_rand != armgoal_anglesV_rad) free(q_rand);
 	}
 
 	if (goal_node) {
