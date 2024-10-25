@@ -676,7 +676,6 @@ static void plannerRRT(
     int *planlength)
 {
     /* TODO: Replace with your implementation */
-    // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
 
 	//no plan by default
 	*plan = NULL;
