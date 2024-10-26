@@ -665,7 +665,7 @@ static void plannerRRT(
 {
 
 	int numofsamples = (int)1e6;
-	double goal_bias = 0.2;  // Probability of sampling the goal
+	double goal_bias = 0.3;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 0.1;
     double step = 0.1;
@@ -744,7 +744,7 @@ static void plannerRRT(
         }
     } else {
         cout << "Failed to find a path to the goal via RRT." << endl;
-        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
     cout << "RRT planning completed" << endl;
@@ -769,9 +769,9 @@ static void plannerRRTConnect(
     /* TODO: Replace with your implementation */
 
 	int numofsamples = (int)1e5;
-	double sampling_bias = 0.2;  // Probability of sampling the goal
-    double epsilon = 1;  // Reduced step size for finer movements
-	double target_threshold = 0.1;
+	double sampling_bias = 0.1;  // Probability of sampling the goal
+    double epsilon = 0.2;  // Reduced step size for finer movements
+	double target_threshold = 0.05;
     double step = 0.1;
     bool path_found = false;
     bool switchFlag = true;
@@ -850,7 +850,7 @@ static void plannerRRTConnect(
         cout << "Path found and extracted vis RRT Connect" << endl;
         cout << "Path length: " << *planlength << endl;
     } else {
-        cout << "Failed to find a path to the goal vis RRT Connect" << endl;
+        cout << "Failed to find a path to the goal via RRT Connect" << endl;
         planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 }
