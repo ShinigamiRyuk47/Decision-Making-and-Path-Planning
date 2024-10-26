@@ -532,7 +532,7 @@ vector<TreeNode*> findNeighbours(TreeNode* root, TreeNode* new_node, double radi
     return neighbors;
 }
 
-TreeNode* extend_RRTstar(TreeNode* root, double* q, int numJoints, double* map, int x_size, int y_size, double epsilon, double step, double eta) {
+TreeNode* rewire_KDtree(TreeNode* root, double* q, int numJoints, double* map, int x_size, int y_size, double epsilon, double step, double eta) {
     
     TreeNode* nearest = nearestNeighbor(root, q, numJoints, 0);
     TreeNode* new_node = extend_KDtree(root, q, numJoints, map, x_size, y_size, epsilon, step);
@@ -904,7 +904,7 @@ static void plannerRRTConnect(
             }
         }
 
-        cout << "Path found and extracted vis RRT Connect" << endl;
+        cout << "Path found and extracted via RRT Connect" << endl;
         cout << "Path length: " << *planlength << endl;
     } else {
         cout << "Failed to find a path to the goal via RRT Connect" << endl;
@@ -932,11 +932,11 @@ static void plannerRRTStar(
     // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
 
     int numofsamples = (int)1e5;
-	double goal_bias = 0.1;  // Probability of sampling the goal
-    double epsilon = 1;  // Reduced step size for finer movements
-	double goal_threshold = 0.05;
+	double goal_bias = 0.4;  // Probability of sampling the goal
+    double epsilon = 3;  // Reduced step size for finer movements
+	double goal_threshold = 0.1;
     double step = 0.1;
-    double eta = 1.5;
+    double eta = 2.5;
 
     TreeNode* root = insert_KDtree_node(nullptr, armstart_anglesV_rad, 0, numofDOFs, 0.0);
     TreeNode* goal_node = nullptr;
@@ -955,7 +955,58 @@ static void plannerRRTStar(
             }
         }
 
-        TreeNode* newNode = extend_RRTstar(root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step, eta);
+        TreeNode* newNode = rewire_KDtree(root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step, eta);
+        if (!newNode){
+            cout << "Failed to extend tree" << endl;
+            continue;
+        } else {
+            if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
+                // Set newNode as the parent of the goal_node
+                goal_node = new TreeNode(armgoal_anglesV_rad, newNode->cost + configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs), newNode);
+                cout << "Goal reached in tree" << endl;
+                break;
+            }
+        }
+    }
+
+    if (goal_node) {
+        cout << "Extracting path..." << endl;
+        vector<TreeNode*> path = backtrackPath(goal_node);
+        *planlength = path.size();
+
+        if (*planlength > 0) {
+            *plan = (double**)malloc(*planlength * sizeof(double*));
+            if (!*plan) {
+                cout << "Failed to allocate memory for plan" << endl;
+                return;
+            }
+
+            for (int i = 0; i < *planlength; i++) {
+                (*plan)[i] = new double[numofDOFs]; 
+                if (!(*plan)[i]) {
+                    cout << "Failed to allocate memory for plan[" << i << "]" << endl;
+                    // Clean up previously allocated memory
+                    for (int j = 0; j < i; j++) {
+                        delete[] (*plan)[j];
+                    }
+                    free(*plan);
+                    *plan = NULL;
+                    *planlength = 0;
+                    return;
+                }
+                for (int j = 0; j < numofDOFs; j++) {
+                    (*plan)[i][j] = path[i]->q[j];
+                }
+            }
+            cout << "Path found via RRT Star" << endl;
+            cout << "Path length: " << *planlength << endl;
+        } else {
+            cout << "No valid path found via RRT Star" << endl;
+        }
+    } else {
+        cout << "Failed to find a path to the goal via RRT Star." << endl;
+        cout << "Attempting to plan using default planner..." << endl;
+        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
 }

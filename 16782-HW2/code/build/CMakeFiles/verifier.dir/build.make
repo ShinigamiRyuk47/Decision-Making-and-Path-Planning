@@ -73,15 +73,15 @@ CMakeFiles/verifier.dir/src/verifier.cpp.o: CMakeFiles/verifier.dir/flags.make
 CMakeFiles/verifier.dir/src/verifier.cpp.o: /home/aditya/Desktop/Path\ Planning/16782-HW2/code/src/verifier.cpp
 CMakeFiles/verifier.dir/src/verifier.cpp.o: CMakeFiles/verifier.dir/compiler_depend.ts
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir="/home/aditya/Desktop/Path Planning/16782-HW2/code/build/CMakeFiles" --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/verifier.dir/src/verifier.cpp.o"
-	/usr/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/verifier.dir/src/verifier.cpp.o -MF CMakeFiles/verifier.dir/src/verifier.cpp.o.d -o CMakeFiles/verifier.dir/src/verifier.cpp.o -c "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/verifier.cpp"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/verifier.dir/src/verifier.cpp.o -MF CMakeFiles/verifier.dir/src/verifier.cpp.o.d -o CMakeFiles/verifier.dir/src/verifier.cpp.o -c "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/verifier.cpp"
 
 CMakeFiles/verifier.dir/src/verifier.cpp.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/verifier.dir/src/verifier.cpp.i"
-	/usr/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/verifier.cpp" > CMakeFiles/verifier.dir/src/verifier.cpp.i
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/verifier.cpp" > CMakeFiles/verifier.dir/src/verifier.cpp.i
 
 CMakeFiles/verifier.dir/src/verifier.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/verifier.dir/src/verifier.cpp.s"
-	/usr/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/verifier.cpp" -o CMakeFiles/verifier.dir/src/verifier.cpp.s
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/verifier.cpp" -o CMakeFiles/verifier.dir/src/verifier.cpp.s
 
 # Object files for target verifier
 verifier_OBJECTS = \

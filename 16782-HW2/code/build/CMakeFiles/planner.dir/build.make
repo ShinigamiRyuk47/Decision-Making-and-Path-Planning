@@ -73,15 +73,15 @@ CMakeFiles/planner.dir/src/planner.cpp.o: CMakeFiles/planner.dir/flags.make
 CMakeFiles/planner.dir/src/planner.cpp.o: /home/aditya/Desktop/Path\ Planning/16782-HW2/code/src/planner.cpp
 CMakeFiles/planner.dir/src/planner.cpp.o: CMakeFiles/planner.dir/compiler_depend.ts
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir="/home/aditya/Desktop/Path Planning/16782-HW2/code/build/CMakeFiles" --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/planner.dir/src/planner.cpp.o"
-	/usr/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/planner.dir/src/planner.cpp.o -MF CMakeFiles/planner.dir/src/planner.cpp.o.d -o CMakeFiles/planner.dir/src/planner.cpp.o -c "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/planner.cpp"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/planner.dir/src/planner.cpp.o -MF CMakeFiles/planner.dir/src/planner.cpp.o.d -o CMakeFiles/planner.dir/src/planner.cpp.o -c "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/planner.cpp"
 
 CMakeFiles/planner.dir/src/planner.cpp.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/planner.dir/src/planner.cpp.i"
-	/usr/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/planner.cpp" > CMakeFiles/planner.dir/src/planner.cpp.i
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/planner.cpp" > CMakeFiles/planner.dir/src/planner.cpp.i
 
 CMakeFiles/planner.dir/src/planner.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/planner.dir/src/planner.cpp.s"
-	/usr/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/planner.cpp" -o CMakeFiles/planner.dir/src/planner.cpp.s
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S "/home/aditya/Desktop/Path Planning/16782-HW2/code/src/planner.cpp" -o CMakeFiles/planner.dir/src/planner.cpp.s
 
 # Object files for target planner
 planner_OBJECTS = \
