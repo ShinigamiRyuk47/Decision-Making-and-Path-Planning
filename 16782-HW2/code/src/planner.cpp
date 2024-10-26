@@ -695,15 +695,13 @@ static void plannerRRT(
             cout << "Failed to extend tree" << endl;
             continue;
         } else {
-            cout << "Tree Extended" << endl;
-        }
-        
-        if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
-            // Set newNode as the parent of the goal_node
-            goal_node = new TreeNode(armgoal_anglesV_rad, newNode);
-            // goal_node = newNode;
-            cout << "Goal reached in tree" << endl;
-            break;
+            if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
+                // Set newNode as the parent of the goal_node
+                goal_node = new TreeNode(armgoal_anglesV_rad, newNode);
+                // goal_node = newNode;
+                cout << "Goal reached in tree" << endl;
+                break;
+            }
         }
 	}
 
