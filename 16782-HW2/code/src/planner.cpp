@@ -508,7 +508,7 @@ int countNodes(TreeNode* node) {
     return 1 + countNodes(node->leftchild) + countNodes(node->rightchild);
 }
 
-vector<TreeNode*> findNeighbours(TreeNode* root, TreeNode* new_node, double radius, int numJoints) {
+vector<TreeNode*> findNeighbours(TreeNode* root, double* q_new, double radius, int numJoints) {
     vector<TreeNode*> neighbors;
     vector<TreeNode*> queue;
     queue.push_back(root);
@@ -517,7 +517,7 @@ vector<TreeNode*> findNeighbours(TreeNode* root, TreeNode* new_node, double radi
         TreeNode* current = queue.back();
         queue.pop_back();
 
-        if (configDistance(current->q, new_node->q, numJoints) < radius) {
+        if (configDistance(current->q, q_new, numJoints) < radius) {
             neighbors.push_back(current);
         }
 
@@ -532,23 +532,58 @@ vector<TreeNode*> findNeighbours(TreeNode* root, TreeNode* new_node, double radi
     return neighbors;
 }
 
-TreeNode* rewire_KDtree(TreeNode* root, TreeNode* new_node, int numJoints, double* map, int x_size, int y_size, double epsilon, double step, double eta) {
+TreeNode* extend_KDtree_star(TreeNode* root, double* q , int numJoints, double* map, int x_size, int y_size, double epsilon, double step, double eta) {
+
+    // Find the nearest neighbor to the random configuration
+    TreeNode* nearest = nearestNeighbor(root, q, numJoints, 0);
+    if (!nearest) {
+        cout << "Nearest neighbor not found" << endl;
+        return nullptr;
+    }
+
+    // Extend the tree toward the random configuration
+    double* q_new = new double[numJoints];
+    double* q_prev = new double[numJoints];
+    double cost_new = nearest->cost;
+    copy(nearest->q, nearest->q + numJoints, q_prev);
+
+    double stepsize = step;
+    for (double stepsize = step; stepsize <= epsilon; stepsize += step) {
+        for (int i = 0; i < numJoints; i++) {
+            q_new[i] = nearest->q[i] + stepsize * (q[i] - nearest->q[i])/configDistance(nearest->q, q, numJoints);
+        }
+
+        if (!IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
+            copy(q_prev, q_prev + numJoints, q_new);
+            break;
+        } else {
+            copy(q_new, q_new + numJoints, q_prev);
+        }
+
+        if (configDistance(nearest->q, q, numJoints) < stepsize) {
+            copy(q, q + numJoints, q_new);
+            break;
+        }
+    }
     
-    TreeNode* nearest = nearestNeighbor(root, new_node->q, numJoints, 0);
+    // Insert the new configuration into the tree
+    cost_new = nearest->cost + configDistance(nearest->q, q_new, numJoints);
+    
     TreeNode* best_parent = nearest;
     int numNodes = countNodes(root);
     double radius = eta * sqrt(log(numNodes+1)/(numNodes+1));
 
-    vector<TreeNode*> neighbors = findNeighbours(root, new_node, radius, numJoints);
+    vector<TreeNode*> neighbors = findNeighbours(root, q_new, radius, numJoints);
 
     for (TreeNode* neighbour : neighbors) {
-        double cost = neighbour->cost + configDistance(neighbour->q, new_node->q, numJoints);
-        if (cost < new_node->cost && IsValidInterplolation(neighbour->q, new_node->q, numJoints, map, x_size, y_size, step)) {
+        double cost = neighbour->cost + configDistance(neighbour->q, q_new, numJoints);
+        if (cost < cost_new && IsValidInterplolation(neighbour->q, q_new, numJoints, map, x_size, y_size, step)) {
             best_parent = neighbour;
-            new_node->cost = cost;
+            cost_new = cost;
         }
     }
 
+    TreeNode* new_node = insert_KDtree_node(root, q_new, 0, numJoints, cost_new);
     return new_node;
 }
 
@@ -955,24 +990,17 @@ static void plannerRRTStar(
         }
 
         // extend and rewire the tree
-        TreeNode* newNode = extend_KDtree(root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step);
+        TreeNode* newNode = extend_KDtree_star(root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step, eta);
         if (!newNode){
             cout << "Failed to extend tree" << endl;
             continue;
         } else {
-            TreeNode* rewired_newNode = rewire_KDtree(root, newNode, numofDOFs, map, x_size, y_size, epsilon, step, eta);
-            if (!rewired_newNode) {
-                cout << "Failed to rewire tree" << endl;
-                continue;
-            } else {
-                if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
+            if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
                     // Set newNode as the parent of the goal_node
                     goal_node = new TreeNode(armgoal_anglesV_rad, newNode->cost + configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs), newNode);
                     cout << "Goal reached in tree" << endl;
                     break;
-                }
             }
-            
         }
     }
 
@@ -1035,52 +1063,36 @@ static void plannerPRM(
     int *planlength)
 {
     /* TODO: Replace with your implementation */
-    // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
-	//no plan by default
-	*plan = NULL;
-	*planlength = 0;
-		
 
-    double dist = 0;
-    for (int j = 0; j < numofDOFs; j++){
-        if(dist < fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]))
-            dist = fabs(armstart_anglesV_rad[j] - armgoal_anglesV_rad[j]);
-    }
-    int numofsamples = (int)(dist/(PI/5000));
-	// cout << "Number of samples: " << numofsamples << endl;
-    if(numofsamples < 2){
-        printf("the arm is already at the goal\n");
-        return;
-	}
-
-	double connection_radius = 3.0; // Maximum connection distance
+    int numofsamples = (int)1e5;
+	double connection_radius = 1.0; // Maximum connection distance
 
 	// Step 1: Build Roadmap (Sample valid configurations and connect them)
-    vector<GraphNode*> roadmap;
+    vector<GraphNode*> G;
 
 	// Add the start and goal as nodes in the roadmap
     GraphNode* startNode = new GraphNode(armstart_anglesV_rad);
     GraphNode* goalNode = new GraphNode(armgoal_anglesV_rad);
-    roadmap.push_back(startNode);
-    roadmap.push_back(goalNode);
+    G.push_back(startNode);
+    G.push_back(goalNode);
 
 	// Add random samples to the roadmap which are collision-free
 	for (int i = 0; i < numofsamples; i++) {
 		// cout << "Sample " << i << endl;
 		double* q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
-		roadmap.push_back(new GraphNode(q_rand));
+		G.push_back(new GraphNode(q_rand));
 		delete[] q_rand;
 	}
 	cout << "Samples generated" << endl;
 
 	// Step 2: Connect nearby nodes in the roadmap
-	for (GraphNode*& node : roadmap) {
-    	connectGraphNodes(node, roadmap, numofDOFs, map, x_size, y_size, connection_radius);
+	for (GraphNode*& node : G) {
+    	connectGraphNodes(node, G, numofDOFs, map, x_size, y_size, connection_radius);
 	}
 	cout << "Roadmap generated" << endl;
 
 	// Step 3: Perform graph search to find a path from start to goal
-    vector<GraphNode*> path = graphSearch(startNode, goalNode, numofDOFs, roadmap);
+    vector<GraphNode*> path = graphSearch(startNode, goalNode, numofDOFs, G);
 
     // Step 4: Store the result
     if (!path.empty()) {
@@ -1093,9 +1105,9 @@ static void plannerPRM(
             (*plan)[i] = path[i]->q;
         }
     } else {
-        *plan = nullptr;
-        *planlength = 0;
-        printf("Failed to find a path using PRM\n");
+        cout << "Failed to find a path to the goal via PRM." << endl;
+        cout << "Attempting to plan using default planner..." << endl;
+        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 }
 
