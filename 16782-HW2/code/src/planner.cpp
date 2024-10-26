@@ -311,12 +311,10 @@ double gen_rand_num(double lower_bound, double upper_bound) {
 
 double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
 	double* q = new double[numofDOFs];
-	do
-	{
-		for (int i = 0; i < numofDOFs; i++) {
+
+    for (int i = 0; i < numofDOFs; i++) {
 		    q[i] = gen_rand_num(0, 2*PI);
-	    }
-	} while (!IsValidArmConfiguration(q, numofDOFs, map, x_size, y_size));
+	}
 	
 	return q;
 }
@@ -338,27 +336,6 @@ TreeNode* insert_KDtree_node(TreeNode* root, double* q, int depth, int numJoints
         cout << "Root node inserted" << endl;
         return root; // Return the root node which is the newly created node
     }
-
-    // int cutDim = depth % numJoints;
-    
-    // // If the value of q at the current dimension is less than the current node's value, go to the left
-    // if (q[cutDim] < root->q[cutDim]) {
-    //     if (root->leftchild == nullptr) {
-    //         root->leftchild = new TreeNode(q, root);  // Assign the parent
-    //         return root->leftchild;  // Return the newly created left child node
-    //     } else {
-    //         return insert(root->leftchild, q, depth + 1, numJoints);  // Recur on the left child
-    //     }
-    // }
-    // // Otherwise, go to the right
-    // else {
-    //     if (root->rightchild == nullptr) {
-    //         root->rightchild = new TreeNode(q, root);  // Assign the parent
-    //         return root->rightchild;  // Return the newly created right child node
-    //     } else {
-    //         return insert(root->rightchild, q, depth + 1, numJoints);  // Recur on the right child
-    //     }
-    // }
 
     TreeNode* current = root;  // Pointer to traverse the tree
     TreeNode* parent = nullptr; // Pointer to store the parent of the current node
@@ -448,31 +425,34 @@ TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints, int level, T
 TreeNode* extend_KDtree(TreeNode* root, double* q, int numJoints, double* map, int x_size, int y_size, double epsilon, double step) {
     // Find the nearest neighbor to the random configuration
     TreeNode* nearest = nearestNeighbor(root, q, numJoints, 0);
-    if (nearest == nullptr) {
+    if (!nearest) {
         cout << "Nearest neighbor not found" << endl;
         return nullptr;
     }
 
     // Extend the tree toward the random configuration
     double* q_new = new double[numJoints];
+    double* q_prev = nearest->q;
+
     double stepsize = step;
-    do {
+    while (stepsize <= epsilon) {
         for (int i = 0; i < numJoints; i++) {
-            q_new[i] = nearest->q[i] + step * (q[i] - nearest->q[i]);
+            q_new[i] = nearest->q[i] + stepsize * (q[i] - nearest->q[i]);
         }
 
-        // If new configuration is invalid, return nullptr
         if (!IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
-            // Completely scrap that q_rand and generate a new one
-            delete[] q_new;
-            return nullptr;
+            q_new = q_prev;
+            break;
+        } else {
+            q_prev = q_new;
         }
 
-        if (configDistance(nearest->q, q, numJoints) > step) {
+        if (configDistance(nearest->q, q, numJoints) < stepsize) {
             q_new = q;
+            break;
         }
         stepsize += step;
-    } while (stepsize <= epsilon);
+    }
 
     // Insert the new configuration into the tree
     TreeNode* new_node = insert_KDtree_node(root, q_new, 0, numJoints);  
@@ -518,6 +498,12 @@ void deleteTree(TreeNode* node) {
 }
 
 //*****************************************RRT Helper fcns End*******************************************************//
+
+//*****************************************RRT Connect Helper fcns Start***********************************************//
+
+
+
+//*****************************************RRT Connect Helper fcns end***********************************************//
 
 //******************************************PRM Helper fcns Start****************************************************//
 // Structure for storing graph nodes
@@ -675,14 +661,9 @@ static void plannerRRT(
     double ***plan,
     int *planlength)
 {
-    /* TODO: Replace with your implementation */
 
-	//no plan by default
-	*plan = NULL;
-	*planlength = 0;
-
-	int numofsamples = (int)1e5;
-	double goal_bias = 0.1;  // Probability of sampling the goal
+	int numofsamples = (int)1e6;
+	double goal_bias = 0.5;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 0.1;
     double step = 0.1;
@@ -713,7 +694,10 @@ static void plannerRRT(
         if (!newNode){
             cout << "Failed to extend tree" << endl;
             continue;
+        } else {
+            cout << "Tree Extended" << endl;
         }
+        
         if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
             // Set newNode as the parent of the goal_node
             goal_node = new TreeNode(armgoal_anglesV_rad, newNode);
@@ -721,8 +705,6 @@ static void plannerRRT(
             cout << "Goal reached in tree" << endl;
             break;
         }
-
-        // if (q_rand != armgoal_anglesV_rad) free(q_rand);
 	}
 
 	if (goal_node) {
@@ -763,7 +745,7 @@ static void plannerRRT(
         }
     } else {
         cout << "Failed to find a path to the goal via RRT." << endl;
-        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
     cout << "RRT planning completed" << endl;
@@ -786,104 +768,92 @@ static void plannerRRTConnect(
     int *planlength)
 {
     /* TODO: Replace with your implementation */
-    // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
-
-    //no plan by default
-	*plan = NULL;
-	*planlength = 0;
 
 	int numofsamples = (int)1e5;
 	double sampling_bias = 0.2;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
 	double target_threshold = 0.1;
+    double step = 0.1;
     bool path_found = false;
     bool switchFlag = true;
-	cout << "Number of samples: " << numofsamples << endl;
-    if(numofsamples < 2){
-        printf("the arm is already at the goal\n");
-        return;
-    }
 
 	cout << "Initializing RRT Connect..." << endl;
 
     TreeNode* start_root = insert_KDtree_node(nullptr, armstart_anglesV_rad, 0, numofDOFs);
     TreeNode* goal_root = insert_KDtree_node(nullptr, armgoal_anglesV_rad, 0, numofDOFs);
+    TreeNode* newNode_s = nullptr;
+    TreeNode* newNode_g = nullptr;
 
-    // for (int i=0; i <= numofsamples; i++){
-	// 	cout << "Sample " << i << endl;
-	// 	double* q_rand;
+    for (int i=0; i <= numofsamples; i++){
+		cout << "Sample " << i << endl;
+		double* q_rand;
 
-	// 	if (((double)rand() / RAND_MAX) < sampling_bias) {
-    //         q_rand = armgoal_anglesV_rad;  // Use the goal configuration
-    //     } else {
-    //         q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
-	// 		if (!q_rand) {
-    //             cout << "Failed to generate random configuration" << endl;
-    //             continue;
-    //         }
-    //     }
+		if (((double)rand() / RAND_MAX) < sampling_bias) {
+            q_rand = armgoal_anglesV_rad;  // Use the goal configuration
+        } else {
+            q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+			if (!q_rand) {
+                cout << "Failed to generate random configuration" << endl;
+                continue;
+            }
+        }
 
-	// 	// Try to extend the tree toward the random sample
-    //     if (switchFlag) {
-    //         TreeNode* newNode_s = extend_KDtree(start_root, q_rand, numofDOFs, map, x_size, y_size, epsilon);
-    //         TreeNode* newNode_g = extend_KDtree(goal_root, newNode_s->q, numofDOFs, map, x_size, y_size, epsilon);
-    //         while (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < target_threshold) {
-    //             // Set newNode as the parent of the goal_node
-    //             path_found = true;
-    //             cout << "Goal reached in tree" << endl;
-    //             break;
-    //         }
-    //     } else {
-    //         newNode = extend_KDtree(goal_root, q_rand, numofDOFs, map, x_size, y_size, epsilon);
-    //     }
+		// Try to extend the tree toward the random sample
+        if (switchFlag) {
+            newNode_s = extend_KDtree(start_root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step);
+            newNode_g = extend_KDtree(goal_root, newNode_s->q, numofDOFs, map, x_size, y_size, INFINITY, step);
 
-    //     if (!newNode_s || !newNode_g) {
-    //         cout << "Failed to extend tree" << endl;
-    //         continue;
-    //     }
+            if (configDistance(newNode_s->q, newNode_g->q, numofDOFs) < target_threshold) {
+                // Set newNode as the parent of the goal_node
+                path_found = true;
+                cout << "Goal reached in tree" << endl;
+                break;
+            }
+            switchFlag = false;
+        } else {
+            newNode_g = extend_KDtree(goal_root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step);
+            newNode_s = extend_KDtree(start_root, newNode_g->q, numofDOFs, map, x_size, y_size, INFINITY, step);
 
-    //     if (configDistance(newNode_s->q, newNode_g->q, numofDOFs) < target_threshold) {
-    //         // Set newNode as the parent of the goal_node
-    //         path_found = true;
-    //         cout << "Goal reached in tree" << endl;
-    //         break;
-    //     }
+            if (configDistance(newNode_s->q, newNode_g->q, numofDOFs) < target_threshold) {
+                // Set newNode as the parent of the goal_node
+                path_found = true;
+                cout << "Goal reached in tree" << endl;
+                break;
+            }
+            switchFlag = true;
+        }
+	}
 
-    //     // Free the generated configurations (if necessary)
-    //     if (q_rand_s != armgoal_anglesV_rad) free(q_rand_s);
-    //     if (q_rand_g != armstart_anglesV_rad) free(q_rand_g);
-	// }
+    if (path_found) {
+        cout << "Extracting path..." << endl;
 
-    // if (path_found) {
-    //     cout << "Extracting path..." << endl;
+        // Backtrack from the goal node in the goal tree
+        vector<TreeNode*> path_goal = backtrackPath(newNode_g);  // From goal to connection point
 
-    //     // Backtrack from the goal node in the goal tree
-    //     vector<TreeNode*> path_goal = backtrackPath(newNode_g);  // From goal to connection point
+        // Backtrack from the start node in the start tree
+        vector<TreeNode*> path_start = backtrackPath(newNode_s);  // From start to connection point
 
-    //     // Backtrack from the start node in the start tree
-    //     vector<TreeNode*> path_start = backtrackPath(newNode_s);  // From start to connection point
+        // Combine the paths
+        vector<TreeNode*> full_path = path_start;
+        full_path.insert(full_path.end(), path_goal.rbegin(), path_goal.rend());  // Concatenate in reverse order
 
-    //     // Combine the paths
-    //     vector<TreeNode*> full_path = path_start;
-    //     full_path.insert(full_path.end(), path_goal.rbegin(), path_goal.rend());  // Concatenate in reverse order
+        // Convert the path to the plan array format
+        *planlength = full_path.size();
 
-    //     // Convert the path to the plan array format
-    //     *planlength = full_path.size();
+        *plan = (double**)malloc(*planlength * sizeof(double*));
+        for (int i = 0; i < *planlength; i++) {
+            (*plan)[i] = new double[numofDOFs];
+            for (int j = 0; j < numofDOFs; j++) {
+                (*plan)[i][j] = full_path[i]->q[j];
+            }
+        }
 
-    //     *plan = (double**)malloc(*planlength * sizeof(double*));
-    //     for (int i = 0; i < *planlength; i++) {
-    //         (*plan)[i] = new double[numofDOFs];
-    //         for (int j = 0; j < numofDOFs; j++) {
-    //             (*plan)[i][j] = full_path[i]->q[j];
-    //         }
-    //     }
-
-    //     cout << "Path found and extracted vis RRT Connect" << endl;
-    //     cout << "Path length: " << *planlength << endl;
-    // } else {
-    //     cout << "Failed to find a path to the goal vis RRT Connect" << endl;
-    //     planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
-    // }
+        cout << "Path found and extracted vis RRT Connect" << endl;
+        cout << "Path length: " << *planlength << endl;
+    } else {
+        cout << "Failed to find a path to the goal vis RRT Connect" << endl;
+        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+    }
 }
 
 //*******************************************************************************************************************//
