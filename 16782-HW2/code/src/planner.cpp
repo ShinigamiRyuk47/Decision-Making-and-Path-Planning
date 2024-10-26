@@ -595,7 +595,7 @@ struct GraphNode {
     double* q;   // Configuration (joint angles)
     double cost;
     vector<GraphNode*> neighbors; // Neighboring nodes in the graph
-    GraphNode(double* q) : q(q), cost(INFINITY) {}
+    GraphNode(double* q, double cost = INFINITY) : q(q), cost(cost) {}
 };
 
 // Function to connect nearby nodes in the roadmap
@@ -1068,7 +1068,7 @@ static void plannerPRM(
     vector<GraphNode*> G;
 
 	// Add the start and goal as nodes in the roadmap
-    GraphNode* startNode = new GraphNode(armstart_anglesV_rad);
+    GraphNode* startNode = new GraphNode(armstart_anglesV_rad, 0);
     GraphNode* goalNode = new GraphNode(armgoal_anglesV_rad);
     G.push_back(startNode);
     G.push_back(goalNode);
