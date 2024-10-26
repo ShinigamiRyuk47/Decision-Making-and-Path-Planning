@@ -532,10 +532,9 @@ vector<TreeNode*> findNeighbours(TreeNode* root, TreeNode* new_node, double radi
     return neighbors;
 }
 
-TreeNode* rewire_KDtree(TreeNode* root, double* q, int numJoints, double* map, int x_size, int y_size, double epsilon, double step, double eta) {
+TreeNode* rewire_KDtree(TreeNode* root, TreeNode* new_node, int numJoints, double* map, int x_size, int y_size, double epsilon, double step, double eta) {
     
-    TreeNode* nearest = nearestNeighbor(root, q, numJoints, 0);
-    TreeNode* new_node = extend_KDtree(root, q, numJoints, map, x_size, y_size, epsilon, step);
+    TreeNode* nearest = nearestNeighbor(root, new_node->q, numJoints, 0);
     TreeNode* best_parent = nearest;
     int numNodes = countNodes(root);
     double radius = eta * sqrt(log(numNodes+1)/(numNodes+1));
@@ -955,17 +954,25 @@ static void plannerRRTStar(
             }
         }
 
-        TreeNode* newNode = rewire_KDtree(root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step, eta);
+        // extend and rewire the tree
+        TreeNode* newNode = extend_KDtree(root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step);
         if (!newNode){
             cout << "Failed to extend tree" << endl;
             continue;
         } else {
-            if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
-                // Set newNode as the parent of the goal_node
-                goal_node = new TreeNode(armgoal_anglesV_rad, newNode->cost + configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs), newNode);
-                cout << "Goal reached in tree" << endl;
-                break;
+            TreeNode* rewired_newNode = rewire_KDtree(root, newNode, numofDOFs, map, x_size, y_size, epsilon, step, eta);
+            if (!rewired_newNode) {
+                cout << "Failed to rewire tree" << endl;
+                continue;
+            } else {
+                if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
+                    // Set newNode as the parent of the goal_node
+                    goal_node = new TreeNode(armgoal_anglesV_rad, newNode->cost + configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs), newNode);
+                    cout << "Goal reached in tree" << endl;
+                    break;
+                }
             }
+            
         }
     }
 
