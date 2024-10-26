@@ -73,6 +73,7 @@ using std::tie;
 using std::cout;
 using std::endl;
 using std::pair;
+using std::copy;
 
 //*******************************************************************************************************************//
 //                                                                                                                   //
@@ -432,7 +433,8 @@ TreeNode* extend_KDtree(TreeNode* root, double* q, int numJoints, double* map, i
 
     // Extend the tree toward the random configuration
     double* q_new = new double[numJoints];
-    double* q_prev = nearest->q;
+    double* q_prev = new double[numJoints];
+    copy(nearest->q, nearest->q + numJoints, q_prev);
 
     double stepsize = step;
     while (stepsize <= epsilon) {
@@ -663,7 +665,7 @@ static void plannerRRT(
 {
 
 	int numofsamples = (int)1e6;
-	double goal_bias = 0.5;  // Probability of sampling the goal
+	double goal_bias = 0.2;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 0.1;
     double step = 0.1;
@@ -698,7 +700,6 @@ static void plannerRRT(
             if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
                 // Set newNode as the parent of the goal_node
                 goal_node = new TreeNode(armgoal_anglesV_rad, newNode);
-                // goal_node = newNode;
                 cout << "Goal reached in tree" << endl;
                 break;
             }
