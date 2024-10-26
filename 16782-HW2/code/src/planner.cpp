@@ -593,27 +593,22 @@ TreeNode* extend_KDtree_star(TreeNode* root, double* q , int numJoints, double* 
 // Structure for storing graph nodes
 struct GraphNode {
     double* q;   // Configuration (joint angles)
+    double cost;
     vector<GraphNode*> neighbors; // Neighboring nodes in the graph
-    GraphNode(double* q) : q(q) {}
+    GraphNode(double* q) : q(q), cost(INFINITY) {}
 };
 
 // Function to connect nearby nodes in the roadmap
-void connectGraphNodes(GraphNode* node, vector<GraphNode*>& roadmap, int numJoints, double* map, int x_size, int y_size, double connection_radius) {
+void connectGraphNodes(GraphNode* node, vector<GraphNode*>& G, int numJoints, double* map, int x_size, int y_size, double connection_radius, double step) {
 	// Iterate through all nodes in the roadmap
-	for (GraphNode* neighbor : roadmap) {
+	for (GraphNode* neighbor : G) {
 		// Skip the same node
-		if (node == neighbor) {
-			continue;
-		}
-
 		// Check if the distance between the nodes is less than the connection radius
-		if (configDistance(node->q, neighbor->q, numJoints) < connection_radius) {
-			// Check if the line segment between the nodes is collision-free
-			if (IsValidLineSegment(node->q[0], node->q[1], neighbor->q[0], neighbor->q[1], map, x_size, y_size)) {
-				// Add the neighbor to the current node's neighbors
-				node->neighbors.push_back(neighbor);
-				// cout << "Nodes connected" << endl;
-			}
+		if (node != neighbor && configDistance(node->q, neighbor->q, numJoints) < connection_radius) {
+            if (IsValidInterplolation(node->q, neighbor->q, numJoints, map, x_size, y_size, step)) {
+                node->neighbors.push_back(neighbor);
+                neighbor->neighbors.push_back(node);
+            }
 		}
 	}
 }
@@ -1066,6 +1061,8 @@ static void plannerPRM(
 
     int numofsamples = (int)1e5;
 	double connection_radius = 1.0; // Maximum connection distance
+    double goal_bias = 0.1;  // Probability of sampling the goal
+    double step = 0.1;
 
 	// Step 1: Build Roadmap (Sample valid configurations and connect them)
     vector<GraphNode*> G;
@@ -1078,16 +1075,26 @@ static void plannerPRM(
 
 	// Add random samples to the roadmap which are collision-free
 	for (int i = 0; i < numofsamples; i++) {
-		// cout << "Sample " << i << endl;
-		double* q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
-		G.push_back(new GraphNode(q_rand));
-		delete[] q_rand;
-	}
+        double* q_rand;
+
+		if (((double)rand() / RAND_MAX) < goal_bias) {
+            q_rand = armgoal_anglesV_rad;  // Use the goal configuration
+        } else {
+            q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+			if (q_rand && IsValidArmConfiguration(q_rand, numofDOFs, map, x_size, y_size)) {
+                G.push_back(new GraphNode(q_rand));
+            } else {
+                cout << "Failed to generate random configuration" << endl;
+                continue;   
+            }
+        }
+    }
+
 	cout << "Samples generated" << endl;
 
 	// Step 2: Connect nearby nodes in the roadmap
 	for (GraphNode*& node : G) {
-    	connectGraphNodes(node, G, numofDOFs, map, x_size, y_size, connection_radius);
+    	connectGraphNodes(node, G, numofDOFs, map, x_size, y_size, connection_radius, step);
 	}
 	cout << "Roadmap generated" << endl;
 
