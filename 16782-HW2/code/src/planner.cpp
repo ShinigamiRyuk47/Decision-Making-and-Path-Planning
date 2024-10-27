@@ -744,7 +744,7 @@ static void plannerRRT(
 
 	int numofsamples = (int)1e6;
 	double goal_bias = 0.3;  // Probability of sampling the goal
-    double epsilon = 3;  // Reduced step size for finer movements
+    double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 0.1;
     double step = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
