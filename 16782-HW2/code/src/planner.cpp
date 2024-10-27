@@ -439,7 +439,6 @@ TreeNode* extend_KDtree(TreeNode* root, double* q, int numJoints, double* map, i
     double cost_new = nearest->cost + configDistance(nearest->q, q, numJoints);
     copy(nearest->q, nearest->q + numJoints, q_prev);
 
-    double stepsize = step;
     for (double stepsize = step; stepsize <= epsilon; stepsize += step) {
         for (int i = 0; i < numJoints; i++) {
             q_new[i] = nearest->q[i] + stepsize * (q[i] - nearest->q[i])/configDistance(nearest->q, q, numJoints);
