@@ -21,6 +21,7 @@
 #include <unordered_map> // For storing graph nodes
 #include <limits> // For setting infinity distance
 #include <memory>
+#include <chrono>
 
 
 /* Input Arguments */
@@ -743,7 +744,7 @@ static void plannerRRT(
 
 	int numofsamples = (int)1e6;
 	double goal_bias = 0.3;  // Probability of sampling the goal
-    double epsilon = 0.5;  // Reduced step size for finer movements
+    double epsilon = 3;  // Reduced step size for finer movements
 	double goal_threshold = 0.1;
     double step = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
@@ -819,6 +820,7 @@ static void plannerRRT(
         }
     } else {
         cout << "Failed to find a path to the goal via RRT." << endl;
+        cout << "Attempting default planner..." << endl;
         planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
@@ -845,9 +847,9 @@ static void plannerRRTConnect(
 
 	int numofsamples = (int)1e5;
 	double sampling_bias = 0.1;  // Probability of sampling the goal
-    double epsilon = 0.5;  // Reduced step size for finer movements
+    double epsilon = 1;  // Reduced step size for finer movements
 	double target_threshold = 0.1;
-    double step = 0.05;
+    double step = 0.1;
     bool path_found = false;
     bool switchFlag = true;
 
@@ -1105,7 +1107,7 @@ static void plannerPRM(
     // Step 4: Store the result
     if (!path.empty()) {
 		cout << "Path found via PRM" << endl;
-		cout << "Number of sampled needed:" << numofsamples << endl;
+		cout << "Number of samples:" << numofsamples << endl;
 		cout << "Path length: " << path.size() << endl;
         *planlength = path.size();
         *plan = (double**)malloc(*planlength * sizeof(double*));
@@ -1191,21 +1193,24 @@ int main(int argc, char** argv) {
 
 
     // Generate 20 random start and goal positions
-    vector<double*> startPositions;
-    vector<double*> goalPositions;
-    int i =0 ;
-    while(i<20){
-        double* start = gen_rand_config(numOfDOFs, map, x_size, y_size);
-        double* goal = gen_rand_config(numOfDOFs, map, x_size, y_size);
-        if(IsValidArmConfiguration(start, numOfDOFs, map, x_size, y_size) && IsValidArmConfiguration(goal, numOfDOFs, map, x_size, y_size)){
-            startPositions.push_back(start);
-            goalPositions.push_back(goal);
-            i++;
-        }
-    }
+    // vector<double*> startPositions;
+    // vector<double*> goalPositions;
+    // int i =0 ;
+    // while(i<20){
+    //     double* start = gen_rand_config(numOfDOFs, map, x_size, y_size);
+    //     double* goal = gen_rand_config(numOfDOFs, map, x_size, y_size);
+    //     if(IsValidArmConfiguration(start, numOfDOFs, map, x_size, y_size) && IsValidArmConfiguration(goal, numOfDOFs, map, x_size, y_size)){
+    //         startPositions.push_back(start);
+    //         goalPositions.push_back(goal);
+    //         i++;
+    //     }
+    // }
 
-    string startGoalFile = string(OUTPUT_DIR) + "/start_goal_pairs.txt";
-    saveAllStartGoalPairsToFile(startPositions, goalPositions, numOfDOFs, startGoalFile);
+    // string startGoalFile = string(OUTPUT_DIR) + "/start_goal_pairs.txt";
+    // saveAllStartGoalPairsToFile(startPositions, goalPositions, numOfDOFs, startGoalFile);
+
+    // Start timing for a single run
+    auto start = std::chrono::high_resolution_clock::now();
 
 	double** plan = NULL;
 	int planlength = 0;
@@ -1231,6 +1236,12 @@ int main(int argc, char** argv) {
     {
         planner(map, x_size, y_size, startPos, goalPos, numOfDOFs, &plan, &planlength);
     }
+
+    // End timing and calculate the duration
+    auto end = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double> duration = end - start;
+    std::cout << "Execution time for the run: " << duration.count() << " seconds" << std::endl;
+
 
 	//// Feel free to modify anything above.
 	//// If you modify something below, please change it back afterwards as my 
