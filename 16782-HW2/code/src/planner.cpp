@@ -845,9 +845,9 @@ static void plannerRRTConnect(
 
 	int numofsamples = (int)1e5;
 	double sampling_bias = 0.1;  // Probability of sampling the goal
-    double epsilon = 1;  // Reduced step size for finer movements
+    double epsilon = 0.5;  // Reduced step size for finer movements
 	double target_threshold = 0.1;
-    double step = 0.1;
+    double step = 0.05;
     bool path_found = false;
     bool switchFlag = true;
 
@@ -863,7 +863,8 @@ static void plannerRRTConnect(
 		double* q_rand;
 
 		if (((double)rand() / RAND_MAX) < sampling_bias) {
-            q_rand = armgoal_anglesV_rad;  // Use the goal configuration
+            if (switchFlag) {q_rand = armgoal_anglesV_rad;}  // Use the goal configuration
+            else {q_rand = armstart_anglesV_rad;}
         } else {
             q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
 			if (!q_rand) {
@@ -1118,6 +1119,34 @@ static void plannerPRM(
     }
 }
 
+// Function to save all start and goal pairs to a single file
+void saveAllStartGoalPairsToFile(const std::vector<double*>& startPositions, const std::vector<double*>& goalPositions, int numOfDOFs, const std::string& filename) {
+    std::ofstream file(filename);
+    
+    if (!file.is_open()) {
+        std::cerr << "Error opening file: " << filename << std::endl;
+        return;
+    }
+
+    for (int i = 0; i < startPositions.size(); i++) {
+        file << "Start Configuration " << (i + 1) << ":\n";
+        for (int j = 0; j < numOfDOFs; j++) {
+            file << startPositions[i][j];
+            if (j < numOfDOFs - 1) file << ",";
+        }
+        file << "\n";
+
+        file << "Goal Configuration " << (i + 1) << ":\n";
+        for (int j = 0; j < numOfDOFs; j++) {
+            file << goalPositions[i][j];
+            if (j < numOfDOFs - 1) file << ",";
+        }
+        file << "\n\n";  // Separate pairs by an extra newline
+    }
+
+    file.close();
+    std::cout << "All start-goal pairs saved to " << filename << std::endl;
+}
 //*******************************************************************************************************************//
 //                                                                                                                   //
 //                                                MAIN FUNCTION                                                      //
@@ -1159,6 +1188,24 @@ int main(int argc, char** argv) {
 
 	///////////////////////////////////////
 	//// Feel free to modify anything below. Be careful modifying anything above.
+
+
+    // Generate 20 random start and goal positions
+    vector<double*> startPositions;
+    vector<double*> goalPositions;
+    int i =0 ;
+    while(i<20){
+        double* start = gen_rand_config(numOfDOFs, map, x_size, y_size);
+        double* goal = gen_rand_config(numOfDOFs, map, x_size, y_size);
+        if(IsValidArmConfiguration(start, numOfDOFs, map, x_size, y_size) && IsValidArmConfiguration(goal, numOfDOFs, map, x_size, y_size)){
+            startPositions.push_back(start);
+            goalPositions.push_back(goal);
+            i++;
+        }
+    }
+
+    string startGoalFile = string(OUTPUT_DIR) + "/start_goal_pairs.txt";
+    saveAllStartGoalPairsToFile(startPositions, goalPositions, numOfDOFs, startGoalFile);
 
 	double** plan = NULL;
 	int planlength = 0;
