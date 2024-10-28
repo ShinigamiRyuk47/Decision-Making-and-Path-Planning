@@ -29,13 +29,48 @@ def readMap(mapfile):
 ###############################################################
 ################### Main Functions Below ######################
 
+# def createSingleFrame(i, mapData, allPoses, includePrevious):
+#     """ Input: frameIndex (int)
+#         mapData (2D numpy)
+#         allPoses (list of numpy or 2D numpy)
+#         includePrevious (boolean)
+#     Output:
+#         Returns matplotlib artists for gif creation.
+#     Note: Feel free to modify this function based off your needs.
+#     """
+#     if not includePrevious:
+#         plt.clf()
+#     curPose = allPoses[i]
+#     artists = []  # Need to save plots into artists for animating
+
+#     ## Show obstacles, need to transpose as C++ map is transposed as well
+#     artists.append(plt.imshow(1-mapData.T, cmap=plt.cm.gray))
+
+#     ## Base position
+#     xBase = mapData.shape[0]//2
+#     yBase = 0
+#     linkLength = 10
+
+#     xs, ys = [xBase], [yBase]
+#     for i in range(0, len(curPose)):
+#         xs.append(xs[i] + linkLength*np.cos(curPose[i]))
+#         ys.append(ys[i] + linkLength*np.sin(curPose[i]))
+#     xs = np.array(xs)
+#     ys = np.array(ys)
+#     artists.append(plt.plot(xs, ys, color="g", linewidth="2"))
+#     artists.append(plt.plot(xs[0], ys[0], 'go', markersize=10, label='Base Position'))
+#     artists.append(plt.plot(xs[-1], ys[-1], 'ro', markersize=5, label='End Effector Position'))
+
+#     return artists
+
 def createSingleFrame(i, mapData, allPoses, includePrevious):
-    """ Input: frameIndex (int)
-        mapData (2D numpy)
-        allPoses (list of numpy or 2D numpy)
-        includePrevious (boolean)
+    """ 
+    Input: frameIndex (int)
+           mapData (2D numpy)
+           allPoses (list of numpy or 2D numpy)
+           includePrevious (boolean)
     Output:
-        Returns matplotlib artists for gif creation.
+           Returns matplotlib artists for gif creation.
     Note: Feel free to modify this function based off your needs.
     """
     if not includePrevious:
@@ -47,17 +82,20 @@ def createSingleFrame(i, mapData, allPoses, includePrevious):
     artists.append(plt.imshow(1-mapData.T, cmap=plt.cm.gray))
 
     ## Base position
-    xBase = mapData.shape[0]//2
+    xBase = mapData.shape[0] // 2
     yBase = 0
     linkLength = 10
 
     xs, ys = [xBase], [yBase]
-    for i in range(0, len(curPose)):
-        xs.append(xs[i] + linkLength*np.cos(curPose[i]))
-        ys.append(ys[i] + linkLength*np.sin(curPose[i]))
-    xs = np.array(xs)
-    ys = np.array(ys)
-    artists.append(plt.plot(xs, ys, color="g", linewidth="2"))
+    colors = ['g', 'b', 'c', 'm', 'y', 'orange', 'purple']  # Define colors for each link
+
+    for j in range(len(curPose)):
+        xs.append(xs[j] + linkLength * np.cos(curPose[j]))
+        ys.append(ys[j] + linkLength * np.sin(curPose[j]))
+        link_color = colors[j % len(colors)]  # Cycle through colors if more links than colors
+        artists.append(plt.plot(xs[j:j+2], ys[j:j+2], color=link_color, linewidth=2))
+
+    # Add base and end-effector markers
     artists.append(plt.plot(xs[0], ys[0], 'go', markersize=10, label='Base Position'))
     artists.append(plt.plot(xs[-1], ys[-1], 'ro', markersize=5, label='End Effector Position'))
 
