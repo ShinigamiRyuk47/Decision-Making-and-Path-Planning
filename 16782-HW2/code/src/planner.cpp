@@ -311,19 +311,19 @@ double gen_rand_num(double lower_bound, double upper_bound) {
 	return dis(gen);
 }
 
+// double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
+// 	double* q = new double[numofDOFs];
+
+//     while (!IsValidArmConfiguration(q, numofDOFs, map, x_size, y_size)) {
+//         for (int i = 0; i < numofDOFs; i++) {
+//             q[i] = gen_rand_num(0, 2*PI);
+//         }
+//     }
+
+// 	return q;
+// }
+
 double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
-	double* q = new double[numofDOFs];
-
-    while (!IsValidArmConfiguration(q, numofDOFs, map, x_size, y_size)) {
-        for (int i = 0; i < numofDOFs; i++) {
-            q[i] = gen_rand_num(0, 2*PI);
-        }
-    }
-
-	return q;
-}
-
-double* gen_rand_config_PRM(int numofDOFs, double* map, int x_size, int y_size) {
     double* q = new double[numofDOFs];
 
     for (int i = 0; i < numofDOFs; i++) {
@@ -460,10 +460,11 @@ TreeNode* extend_KDtree(TreeNode* root, double* q, int numJoints, double* map, i
         }
 
         if (!IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
-            copy(q_prev, q_prev + numJoints, q_new);
-            break;
+            // copy(q_prev, q_prev + numJoints, q_new);
+            // break;
+            return nullptr;
         } else {
-            copy(q_new, q_new + numJoints, q_prev);
+            // copy(q_new, q_new + numJoints, q_prev);
         }
 
         if (configDistance(nearest->q, q, numJoints) < stepsize) {
@@ -759,7 +760,7 @@ static void plannerRRT(
 	int numofsamples = (int)1e6;
 	double goal_bias = 0.1;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
-	double goal_threshold = 1e3;
+	double goal_threshold = 1e-3;
     double step = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
 
@@ -777,9 +778,11 @@ static void plannerRRT(
             q_rand = armgoal_anglesV_rad;  // Use the goal configuration
         } else {
             q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
-			if (!q_rand) {
-                cout << "Failed to generate random configuration" << endl;
-                continue;
+            if (q_rand && IsValidArmConfiguration(q_rand, numofDOFs, map, x_size, y_size)) {
+                // Valid configuration generated
+            } else {
+                cout << "Invalid configuration generated \nAttempting to generate again... " << endl;
+                continue;  
             }
         }
 
@@ -1098,7 +1101,7 @@ static void plannerPRM(
 		if (((double)rand() / RAND_MAX) < goal_bias) {
             q_rand = armgoal_anglesV_rad;  // Use the goal configuration
         } else {
-            q_rand = gen_rand_config_PRM(numofDOFs, map, x_size, y_size);
+            q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
 			if (q_rand && IsValidArmConfiguration(q_rand, numofDOFs, map, x_size, y_size)) {
                 G.push_back(new GraphNode(q_rand));
             } else {
