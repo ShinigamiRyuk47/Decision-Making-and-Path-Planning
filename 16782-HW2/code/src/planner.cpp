@@ -743,7 +743,7 @@ static void plannerRRT(
 
 	int numofsamples = (int)1e6;
 	double goal_bias = 0.3;  // Probability of sampling the goal
-    double epsilon = 1;  // Reduced step size for finer movements
+    double epsilon = 3;  // Reduced step size for finer movements
 	double goal_threshold = 0.1;
     double step = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
@@ -770,16 +770,17 @@ static void plannerRRT(
 
 		// Try to extend the tree toward the random sample
         TreeNode* newNode = extend_KDtree(root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step);
+
         if (!newNode){
             cout << "Failed to extend tree" << endl;
             continue;
-        } else {
-            if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
-                // Set newNode as the parent of the goal_node
-                goal_node = new TreeNode(armgoal_anglesV_rad, 0.0, newNode);
-                cout << "Goal reached in tree" << endl;
-                break;
-            }
+        }
+
+        if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
+            // Set newNode as the parent of the goal_node
+            goal_node = new TreeNode(armgoal_anglesV_rad, 0.0, newNode);
+            cout << "Goal reached in tree" << endl;
+            break;
         }
 	}
 
@@ -991,13 +992,13 @@ static void plannerRRTStar(
         if (!newNode){
             cout << "Failed to extend tree" << endl;
             continue;
-        } else {
-            if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
-                    // Set newNode as the parent of the goal_node
-                    goal_node = new TreeNode(armgoal_anglesV_rad, newNode->cost + configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs), newNode);
-                    cout << "Goal reached in tree" << endl;
-                    break;
-            }
+        }
+
+        if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
+            // Set newNode as the parent of the goal_node
+            goal_node = new TreeNode(armgoal_anglesV_rad, newNode->cost + configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs), newNode);
+            cout << "Goal reached in tree" << endl;
+            break;
         }
     }
 
@@ -1086,19 +1087,19 @@ static void plannerPRM(
 			if (q_rand && IsValidArmConfiguration(q_rand, numofDOFs, map, x_size, y_size)) {
                 G.push_back(new GraphNode(q_rand));
             } else {
-                cout << "Failed to generate random configuration" << endl;
+                cout << "Invalid configuration generated \nAttempting to generate again... " << endl;
                 continue;   
             }
         }
     }
 
-	cout << "Samples generated" << endl;
+	cout << "Samples generated: "<< G.size() << endl;
 
 	// Step 2: Connect nearby nodes in the roadmap
 	for (GraphNode*& node : G) {
     	connectGraphNodes(node, G, numofDOFs, map, x_size, y_size, connection_radius, step);
 	}
-	cout << "Roadmap generated" << endl;
+	cout << "Roadmap generated with nodes: " << G.size() << endl;
 
 	// Step 3: Perform graph search to find a path from start to goal
     vector<GraphNode*> path = graphSearch(startNode, goalNode, numofDOFs, G);
@@ -1106,7 +1107,7 @@ static void plannerPRM(
     // Step 4: Store the result
     if (!path.empty()) {
 		cout << "Path found via PRM" << endl;
-		cout << "Number of samples:" << numofsamples << endl;
+		cout << "Number of nodes:" << G.size() << endl;
 		cout << "Path length: " << path.size() << endl;
         *planlength = path.size();
         *plan = (double**)malloc(*planlength * sizeof(double*));
