@@ -314,10 +314,12 @@ double gen_rand_num(double lower_bound, double upper_bound) {
 double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
 	double* q = new double[numofDOFs];
 
-    for (int i = 0; i < numofDOFs; i++) {
-		    q[i] = gen_rand_num(0, 2*PI);
-	}
-	
+    while (!IsValidArmConfiguration(q, numofDOFs, map, x_size, y_size)) {
+        for (int i = 0; i < numofDOFs; i++) {
+            q[i] = gen_rand_num(0, 2*PI);
+        }
+    }
+
 	return q;
 }
 //*******************************************Common helper fcns End*******************************************************//
@@ -744,7 +746,7 @@ static void plannerRRT(
 	int numofsamples = (int)1e6;
 	double goal_bias = 0.3;  // Probability of sampling the goal
     double epsilon = 3;  // Reduced step size for finer movements
-	double goal_threshold = 0.1;
+	double goal_threshold = 1e3;
     double step = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
 
@@ -848,7 +850,7 @@ static void plannerRRTConnect(
 	int numofsamples = (int)1e5;
 	double sampling_bias = 0.1;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
-	double target_threshold = 0.1;
+	double target_threshold = 1e3;
     double step = 0.1;
     bool path_found = false;
     bool switchFlag = true;
@@ -966,7 +968,7 @@ static void plannerRRTStar(
     int numofsamples = (int)1e5;
 	double goal_bias = 0.4;  // Probability of sampling the goal
     double epsilon = 3;  // Reduced step size for finer movements
-	double goal_threshold = 0.1;
+	double goal_threshold = 1e3;
     double step = 0.1;
     double eta = 2.5;
 
