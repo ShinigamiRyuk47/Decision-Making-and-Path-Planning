@@ -322,6 +322,16 @@ double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
 
 	return q;
 }
+
+double* gen_rand_config_PRM(int numofDOFs, double* map, int x_size, int y_size) {
+    double* q = new double[numofDOFs];
+
+    for (int i = 0; i < numofDOFs; i++) {
+        q[i] = gen_rand_num(0, 2*PI);
+    }
+
+	return q;
+}
 //*******************************************Common helper fcns End*******************************************************//
 
 //**********************************************RRT Helper fcns Start****************************************************//
@@ -381,9 +391,12 @@ TreeNode* insert_KDtree_node(TreeNode* root, double* q, int depth, int numJoints
 double configDistance(double* q1, double* q2, int numJoints) {
 	double dist = 0;
 	for (int i = 0; i < numJoints; i++) {
+        // double diff = fabs(q1[i] - q2[i]);
 		dist += pow(q1[i] - q2[i], 2);
+        // dist += fmin(diff, fabs(2*PI - diff));
 	}
 	return sqrt(dist);
+    // return dist;
 }
 
 // Recursive function to find nearest neighbor in a KD-tree
@@ -744,8 +757,8 @@ static void plannerRRT(
 {
 
 	int numofsamples = (int)1e6;
-	double goal_bias = 0.3;  // Probability of sampling the goal
-    double epsilon = 3;  // Reduced step size for finer movements
+	double goal_bias = 0.1;  // Probability of sampling the goal
+    double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 1e3;
     double step = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
@@ -1085,7 +1098,7 @@ static void plannerPRM(
 		if (((double)rand() / RAND_MAX) < goal_bias) {
             q_rand = armgoal_anglesV_rad;  // Use the goal configuration
         } else {
-            q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+            q_rand = gen_rand_config_PRM(numofDOFs, map, x_size, y_size);
 			if (q_rand && IsValidArmConfiguration(q_rand, numofDOFs, map, x_size, y_size)) {
                 G.push_back(new GraphNode(q_rand));
             } else {
