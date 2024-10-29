@@ -142,6 +142,43 @@ verifier/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/verifier.dir/build.make CMakeFiles/verifier.dir/build
 .PHONY : verifier/fast
 
+#=============================================================================
+# Target rules for targets named generator
+
+# Build rule for target.
+generator: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 generator
+.PHONY : generator
+
+# fast build rule for target.
+generator/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/generator.dir/build.make CMakeFiles/generator.dir/build
+.PHONY : generator/fast
+
+src/gen_start-goal_pairs.o: src/gen_start-goal_pairs.cpp.o
+.PHONY : src/gen_start-goal_pairs.o
+
+# target to build an object file
+src/gen_start-goal_pairs.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/generator.dir/build.make CMakeFiles/generator.dir/src/gen_start-goal_pairs.cpp.o
+.PHONY : src/gen_start-goal_pairs.cpp.o
+
+src/gen_start-goal_pairs.i: src/gen_start-goal_pairs.cpp.i
+.PHONY : src/gen_start-goal_pairs.i
+
+# target to preprocess a source file
+src/gen_start-goal_pairs.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/generator.dir/build.make CMakeFiles/generator.dir/src/gen_start-goal_pairs.cpp.i
+.PHONY : src/gen_start-goal_pairs.cpp.i
+
+src/gen_start-goal_pairs.s: src/gen_start-goal_pairs.cpp.s
+.PHONY : src/gen_start-goal_pairs.s
+
+# target to generate assembly for a file
+src/gen_start-goal_pairs.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/generator.dir/build.make CMakeFiles/generator.dir/src/gen_start-goal_pairs.cpp.s
+.PHONY : src/gen_start-goal_pairs.cpp.s
+
 src/planner.o: src/planner.cpp.o
 .PHONY : src/planner.o
 
@@ -198,8 +235,12 @@ help:
 	@echo "... depend"
 	@echo "... edit_cache"
 	@echo "... rebuild_cache"
+	@echo "... generator"
 	@echo "... planner"
 	@echo "... verifier"
+	@echo "... src/gen_start-goal_pairs.o"
+	@echo "... src/gen_start-goal_pairs.i"
+	@echo "... src/gen_start-goal_pairs.s"
 	@echo "... src/planner.o"
 	@echo "... src/planner.i"
 	@echo "... src/planner.s"

@@ -778,7 +778,7 @@ static void plannerRRT(
             q_rand = armgoal_anglesV_rad;  // Use the goal configuration
         } else {
             q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
-            if (q_rand && IsValidArmConfiguration(q_rand, numofDOFs, map, x_size, y_size)) {
+            if (q_rand) {
                 // Valid configuration generated
             } else {
                 cout << "Invalid configuration generated \nAttempting to generate again... " << endl;
@@ -839,7 +839,7 @@ static void plannerRRT(
     } else {
         cout << "Failed to find a path to the goal via RRT." << endl;
         cout << "Attempting default planner..." << endl;
-        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
     cout << "RRT planning completed" << endl;
@@ -958,7 +958,7 @@ static void plannerRRTConnect(
         cout << "Path length: " << *planlength << endl;
     } else {
         cout << "Failed to find a path to the goal via RRT Connect" << endl;
-        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 }
 
@@ -1057,7 +1057,7 @@ static void plannerRRTStar(
     } else {
         cout << "Failed to find a path to the goal via RRT Star." << endl;
         cout << "Attempting to plan using default planner..." << endl;
-        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
 }
@@ -1135,7 +1135,7 @@ static void plannerPRM(
     } else {
         cout << "Failed to find a path to the goal via PRM." << endl;
         cout << "Attempting to plan using default planner..." << endl;
-        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 }
 
