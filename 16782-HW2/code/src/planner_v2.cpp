@@ -21,6 +21,8 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdbool.h>
+#include <queue> // For priority queue in A* search
+#include <unordered_map> // For storing graph nodes
 
 /* Input Arguments */
 #define	MAP_IN      prhs[0]
@@ -71,6 +73,8 @@ using std::make_tuple;
 using std::tie;
 using std::cout;
 using std::endl;
+using std::pair;
+using std::copy;
 
 //*******************************************************************************************************************//
 //                                                                                                                   //
@@ -478,7 +482,7 @@ static void plannerRRT(
         treeSize++;
 
         // Step 6: Check if we have reached the goal
-        if (calculateCost(newConfig, armgoal_anglesV_rad, numofDOFs) < 1e-3) { //using 1e-3 instead of stepsize cause that's waht the main function checks for
+        if (calculateCost(newConfig, armgoal_anglesV_rad, numofDOFs) < 1e-3) { 
             goalReached = true;
             break;
         }
@@ -504,6 +508,8 @@ static void plannerRRT(
             }
             currentNode = currentNode->parent;
         }
+
+        cout << "RRT found a path to the goal with path length " << *planlength << endl;
     } else {
         printf("RRT failed to find a path to the goal\n");
     }
@@ -548,8 +554,6 @@ bool connectTrees(RRTNode** treeA, int* treeASize, RRTNode** treeB, int* treeBSi
 
     return false;  // Trees are not connected
 }
-
-
 
 static void plannerRRTConnect(
     double *map,
@@ -691,7 +695,7 @@ static void plannerRRTConnect(
 			}
 			idx++;
 		}
-
+        cout << "RRT-Connect found a path to the goal with path length " << *planlength << endl;
 	} else {
 		printf("RRT-Connect failed to find a path.\n");
 		*plan = NULL;
@@ -835,7 +839,7 @@ static void plannerRRTStar(
 		for (int i = 0; i < *planlength; i++) {
 			(*plan)[i] = tempPlan[*planlength - 1 - i];
 		}
-
+        cout << "RRT Star found a path to the goal with path length" << *planlength << endl;
 		// Free the temporary array
 		free(tempPlan);
 
@@ -844,13 +848,6 @@ static void plannerRRTStar(
 		*plan = NULL;
 		*planlength = 0;
 	}
-
-	// Cleanup
-	for (int i = 0; i < treeSize; i++) {
-		free(tree[i]->config);
-		free(tree[i]);
-	}
-	free(tree);
 }
 
 //*******************************************************************************************************************//
@@ -858,118 +855,126 @@ static void plannerRRTStar(
 //                                              PRM IMPLEMENTATION                                                   //
 //                                                                                                                   //
 //*******************************************************************************************************************//
-#include <limits.h>
-#define MAX_NODES 100000  // Maximum number of nodes in the roadmap
-#define K_NEAREST 500    // Number of nearest neighbors to connect to
 
-typedef struct PRMNode {
-    double* config;            // Configuration (joint angles)
-    struct PRMNode** neighbors;  // List of neighboring nodes
-    int num_neighbors;          // Number of neighbors
-    double cost;               // Cost to reach this node (used in search algorithms)
-    struct PRMNode* parent;    // Parent node (used in path reconstruction)
-} PRMNode;
+struct GraphNode {
+    double* q;   // Configuration (joint angles)
+    double cost;
+    vector<GraphNode*> neighbors; // Neighboring nodes in the graph
+    GraphNode(double* q, double cost = INFINITY) : q(q), cost(cost) {}
+};
 
-// Add an edge between two nodes (bi-directional)
-void addEdge(PRMNode* node1, PRMNode* node2) {
-    node1->neighbors[node1->num_neighbors++] = node2;
-    node2->neighbors[node2->num_neighbors++] = node1;
+double gen_rand_num(double lower_bound, double upper_bound) {
+	std::random_device rd;
+	std::mt19937 gen(rd());
+	std::uniform_real_distribution<> dis(lower_bound, upper_bound);
+	return dis(gen);
 }
 
-// Find the nearest neighbors of a given node
-void findNearestNeighbors(PRMNode** roadmap, int roadmapSize, PRMNode* node, int k, PRMNode** neighbors, int* numNeighbors, int numofDOFs) {
-    double* distances = (double*) malloc(roadmapSize * sizeof(double));
+double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
+    double* q = new double[numofDOFs];
 
-    // Calculate distances to all other nodes
-    for (int i = 0; i < roadmapSize; i++) {
-        distances[i] = calculateCost(roadmap[i]->config, node->config, numofDOFs);
+    for (int i = 0; i < numofDOFs; i++) {
+        q[i] = gen_rand_num(0, 2*PI);
     }
 
-    // Find the k-nearest neighbors
-    *numNeighbors = 0;
-    for (int i = 0; i < roadmapSize && *numNeighbors < k; i++) {
-        if (roadmap[i] != node && distances[i] < PI / 5) {  // Connection threshold
-            neighbors[*numNeighbors] = roadmap[i];
-            (*numNeighbors)++;
+	return q;
+}
+
+double configDistance(double* q1, double* q2, int numJoints) {
+	double dist = 0;
+	for (int i = 0; i < numJoints; i++) {
+        // double diff = fabs(q1[i] - q2[i]);
+		dist += pow(q1[i] - q2[i], 2);
+        // dist += fmin(diff, fabs(2*PI - diff));
+	}
+	return sqrt(dist);
+    // return dist;
+}
+
+bool IsValidInterplolation(double* q1, double* q2, int numJoints, double* map, int x_size, int y_size, double step) {
+    double dist = configDistance(q1, q2, numJoints);
+    double* q = new double[numJoints];
+    for (double t = 0; t < dist; t += step) {
+        for (int i = 0; i < numJoints; i++) {
+            q[i] = q1[i] + t/dist * (q2[i] - q1[i]);
+        }
+        if (!IsValidArmConfiguration(q, numJoints, map, x_size, y_size)) {
+            return false;
         }
     }
-    
-    free(distances);
+    return true;
 }
 
-// // Search for a path using Dijkstra's algorithm (or A*)
-bool dijkstra(PRMNode* startNode, PRMNode* goalNode, int numofDOFs) {
-    // Initialize costs and set parents to NULL
-    startNode->cost = 0;
-    goalNode->cost = INT_MAX;
-
-    PRMNode* openSet[MAX_NODES];
-    int openSetSize = 1;
-    openSet[0] = startNode;
-
-    while (openSetSize > 0) {
-        // Find node in open set with the lowest cost
-        PRMNode* currentNode = openSet[0];
-        int currentIdx = 0;
-        for (int i = 1; i < openSetSize; i++) {
-            if (openSet[i]->cost < currentNode->cost) {
-                currentNode = openSet[i];
-                currentIdx = i;
+// Function to connect nearby nodes in the roadmap
+void connectGraphNodes(GraphNode* node, vector<GraphNode*>& G, int numJoints, double* map, int x_size, int y_size, double connection_radius, double step) {
+	// Iterate through all nodes in the roadmap
+	for (GraphNode* neighbor : G) {
+		// Skip the same node
+		// Check if the distance between the nodes is less than the connection radius
+		if (node != neighbor && configDistance(node->q, neighbor->q, numJoints) < connection_radius) {
+            if (IsValidInterplolation(node->q, neighbor->q, numJoints, map, x_size, y_size, step)) {
+                node->neighbors.push_back(neighbor);
+                neighbor->neighbors.push_back(node);
             }
-        }
+		}
+	}
+}
 
-        // Remove current node from open set
-        openSet[currentIdx] = openSet[--openSetSize];
+vector<GraphNode*> graphSearch(GraphNode* startNode, GraphNode* goalNode, int numofDOFs, const vector<GraphNode*>& roadmap) {
+    std::unordered_map<GraphNode*, double> dist;
+    std::unordered_map<GraphNode*, GraphNode*> prev;
+    std::priority_queue<pair<double, GraphNode*>, vector<pair<double, GraphNode*>>, std::greater<>> pq;
 
-        // If we reached the goal, stop
-        if (calculateCost(currentNode->config, goalNode->config, numofDOFs) < 1e-2) {
-            currentNode->config = goalNode->config;
-            return true;
+    for (auto& node : roadmap) {
+        dist[node] = std::numeric_limits<double>::infinity();
+		prev[node] = nullptr;  // Initialize previous nodes to null
+    }
+    dist[startNode] = 0;
+    pq.push({0, startNode});
+
+    while (!pq.empty()) {
+        GraphNode* current = pq.top().second;
+        pq.pop();
+
+		// Debug: Output current node
+        // cout << "Exploring node with config: ";
+        // for (int i = 0; i < numofDOFs; i++) {
+        //     cout << current->q[i] << " ";
+        // }
+        // cout << endl;
+
+        if (current == goalNode) {
+            // Goal reached, backtrack to construct the path
+            vector<GraphNode*> path;
+            for (GraphNode* node = goalNode; node != nullptr; node = prev[node]) {
+				if (node == nullptr) {
+					cout << "Error: node is null during path construction." << endl;
+					break;
+				}
+                path.push_back(node);
+            }
+            std::reverse(path.begin(), path.end());
+            return path;
         }
 
         // Explore neighbors
-        for (int i = 0; i < currentNode->num_neighbors; i++) {
-            PRMNode* neighbor = currentNode->neighbors[i];
-            double tentativeCost = currentNode->cost + calculateCost(currentNode->config, neighbor->config, numofDOFs);
-            if (tentativeCost < neighbor->cost) {
-                neighbor->cost = tentativeCost;
-                neighbor->parent = currentNode;
-                
-                // Add to open set if not already there
-                bool inOpenSet = false;
-                for (int j = 0; j < openSetSize; j++) {
-                    if (openSet[j] == neighbor) {
-                        inOpenSet = true;
-                        break;
-                    }
-                }
-                if (!inOpenSet) {
-                    openSet[openSetSize++] = neighbor;
-                }
+        for (GraphNode* neighbor : current->neighbors) {
+            double alt = dist[current] + configDistance(current->q, neighbor->q, numofDOFs);
+            if (alt < dist[neighbor]) {
+                dist[neighbor] = alt;
+                prev[neighbor] = current;
+                pq.push({alt, neighbor});
+
+				// Debug: Output updated neighbor
+                // cout << "Updating neighbor: ";
+                // for (int i = 0; i < numofDOFs; i++) {
+                //     cout << neighbor->q[i] << " ";
+                // }
+                // cout << " with dist: " << alt << endl;
             }
         }
     }
-    
-    return false;  // No path found
-}
-
-
-void generateBiasedConfig(double* randConfig, double* startConfig, double* goalConfig, int numofDOFs) {
-
-    // Ensure we have a valid pointer for randConfig and proper bounds for numofDOFs
-    if (randConfig == NULL || startConfig == NULL || goalConfig == NULL) {
-        printf("Error: Null configuration pointer.\n");
-        return;  // Safety check to avoid segmentation fault
-    }
-
-    double alpha = (double) rand() / RAND_MAX;  // for interpolating between starting and goal node
-    double deviationFactor = 0.1;  // to add noise
-
-    for (int i = 0; i < numofDOFs; i++) {
-        // adding noise for deviation
-        randConfig[i] = startConfig[i] + alpha * (goalConfig[i] - startConfig[i])
-                        + deviationFactor * (((double) rand() / RAND_MAX) - 0.5);
-    }
+    return {}; // Return empty path if no path found
 }
 
 static void plannerPRM(
@@ -983,96 +988,63 @@ static void plannerPRM(
     int *planlength)
 {
     /* TODO: Replace with your implementation */
-    double biasProb = 0.0;
-    int roadmapSize = 0;
-    PRMNode* roadmap[MAX_NODES];
-    
-    // Step 1: Add start and goal configurations to the roadmap
-    PRMNode* startNode = (PRMNode*) malloc(sizeof(PRMNode));
-    startNode->config = (double*) malloc(numofDOFs * sizeof(double));
-    for (int i = 0; i < numofDOFs; i++) {
-        startNode->config[i] = armstart_anglesV_rad[i];
-    }
-    startNode->num_neighbors = 0;
-    startNode->neighbors = (PRMNode**) malloc(K_NEAREST * sizeof(PRMNode*));
-    roadmap[roadmapSize++] = startNode;
 
-    PRMNode* goalNode = (PRMNode*) malloc(sizeof(PRMNode));
-    goalNode->config = (double*) malloc(numofDOFs * sizeof(double));
-    for (int i = 0; i < numofDOFs; i++) {
-        goalNode->config[i] = armgoal_anglesV_rad[i];
-    }
-    goalNode->num_neighbors = 0;
-    goalNode->neighbors = (PRMNode**) malloc(K_NEAREST * sizeof(PRMNode*));
-    roadmap[roadmapSize++] = goalNode;
+    int numofsamples = (int)1e5;
+	double connection_radius = 1.0; // Maximum connection distance
+    double goal_bias = 0.1;  // Probability of sampling the goal
+    double step = 0.1;
 
-    // sampling and add nodes to the roadmap
-    for (int i = 0; i < MAX_NODES - 2; i++) {
-        double* randConfig = (double*) malloc(numofDOFs * sizeof(double));
-        generateRandomConfig(randConfig, numofDOFs);
+	// Step 1: Build Roadmap (Sample valid configurations and connect them)
+    vector<GraphNode*> G;
 
-        //biased sampling
-        // if (((double) rand() / RAND_MAX) < biasProb) {
-        //     //printf("%d,%d",i,1);
-        //     generateBiasedConfig(randConfig, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs);
-        // } else {
-        //     //printf("%d,%d",i,2);
-        //     generateRandomConfig(randConfig, numofDOFs);
-        // }
+	// Add the start and goal as nodes in the roadmap
+    GraphNode* startNode = new GraphNode(armstart_anglesV_rad, 0);
+    GraphNode* goalNode = new GraphNode(armgoal_anglesV_rad);
+    G.push_back(startNode);
+    G.push_back(goalNode);
 
-		//printf("%d",i);
-        if (IsValidArmConfiguration(randConfig, numofDOFs, map, x_size, y_size)) {
-            PRMNode* newNode = (PRMNode*) malloc(sizeof(PRMNode));
-            newNode->config = randConfig;
-            newNode->num_neighbors = 0;
-            newNode->neighbors = (PRMNode**) malloc(K_NEAREST * sizeof(PRMNode*));
-            roadmap[roadmapSize++] = newNode;
+	// Add random samples to the roadmap which are collision-free
+	for (int i = 0; i < numofsamples; i++) {
+        double* q_rand;
 
-            // Step 3: Connect node to nearest neighbors
-            PRMNode* neighbors[K_NEAREST];
-            int numNeighbors = 0;
-            findNearestNeighbors(roadmap, roadmapSize, newNode, K_NEAREST, neighbors, &numNeighbors, numofDOFs);
-            for (int j = 0; j < numNeighbors; j++) {
-                addEdge(newNode, neighbors[j]);
-            }
+		if (((double)rand() / RAND_MAX) < goal_bias) {
+            q_rand = armgoal_anglesV_rad;  // Use the goal configuration
         } else {
-            free(randConfig);  // Discard invalid configuration
+            q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+			if (q_rand && IsValidArmConfiguration(q_rand, numofDOFs, map, x_size, y_size)) {
+                G.push_back(new GraphNode(q_rand));
+            } else {
+                cout << "Invalid configuration generated \nAttempting to generate again... " << endl;
+                continue;   
+            }
         }
     }
-    
-    // searching for a path from startNode to goalNode using Dijkstra's algorithm (or A*)
-    if (dijkstra(startNode, goalNode, numofDOFs)) {
-        // reconstruct path
-        *planlength = 0;
-        PRMNode* currentNode = goalNode;
-        while (currentNode != NULL) {
-            (*planlength)++;
-            currentNode = currentNode->parent;
-        }
 
-        // plan
-        *plan = (double**) malloc((*planlength) * sizeof(double*));
+	cout << "Samples generated: "<< G.size() << endl;
 
-        // backtrack
-        currentNode = goalNode;
-        for (int i = *planlength - 1; i >= 0; i--) {
-            (*plan)[i] = (double*) malloc(numofDOFs * sizeof(double));
-            for (int j = 0; j < numofDOFs; j++) {
-                (*plan)[i][j] = currentNode->config[j];
-            }
-            currentNode = currentNode->parent;
+	// Step 2: Connect nearby nodes in the roadmap
+	for (GraphNode*& node : G) {
+    	connectGraphNodes(node, G, numofDOFs, map, x_size, y_size, connection_radius, step);
+	}
+	cout << "Roadmap generated with nodes: " << G.size() << endl;
+
+	// Step 3: Perform graph search to find a path from start to goal
+    vector<GraphNode*> path = graphSearch(startNode, goalNode, numofDOFs, G);
+
+    // Step 4: Store the result
+    if (!path.empty()) {
+		cout << "Path found via PRM" << endl;
+		cout << "Number of nodes:" << G.size() << endl;
+		cout << "Path length: " << path.size() << endl;
+        *planlength = path.size();
+        *plan = (double**)malloc(*planlength * sizeof(double*));
+        for (int i = 0; i < *planlength; i++) {
+            (*plan)[i] = path[i]->q;
         }
     } else {
-        printf("PRM failed to find a path.\n");
-        *plan = NULL;
-        *planlength = 0;
-    }
-
-    // Cleanup
-    for (int i = 0; i < roadmapSize; i++) {
-        free(roadmap[i]->config);
-        free(roadmap[i]->neighbors);
-        free(roadmap[i]);
+        cout << "Failed to find a path to the goal via PRM." << endl;
+        cout << "Attempting to plan using default planner..." << endl;
+        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 }
 
@@ -1087,7 +1059,7 @@ static void plannerPRM(
  *    map, numOfDOFs, commaSeparatedStartPos, commaSeparatedGoalPos, 
  *    whichPlanner, outputFilePath
  * An example run after compiling and getting the planner.out executable
- * >> ./planner.out map1.txt 5 1.57,0.78,1.57,0.78,1.57 0.392,2.35,3.14,2.82,4.71 0 output.txt
+ * >> ./planner map1.txt 5 1.57,0.78,1.57,0.78,1.57 0.392,2.35,3.14,2.82,4.71 0 output.txt
  * See the hw handout for full information.
  * If you modify this for testing (e.g. to try out different hyper-parameters),
  * make sure it can run with the original 6 commands.
