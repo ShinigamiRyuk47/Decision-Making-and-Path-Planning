@@ -508,13 +508,6 @@ static void plannerRRT(
         printf("RRT failed to find a path to the goal\n");
     }
 
-    // Cleanup
-    for (int i = 0; i < treeSize; i++) {
-        free(tree[i]->config);
-        free(tree[i]);
-    }
-    free(tree);
-
     return;
 }
 
