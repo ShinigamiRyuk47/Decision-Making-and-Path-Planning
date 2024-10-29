@@ -511,7 +511,7 @@ static void plannerRRT(
 
         cout << "RRT found a path to the goal with path length " << *planlength << endl;
     } else {
-        printf("RRT failed to find a path to the goal\n");
+        cout << "Failed to find path via RRT" << endl;
     }
 
     return;
