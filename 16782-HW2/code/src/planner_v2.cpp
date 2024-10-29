@@ -506,8 +506,6 @@ static void plannerRRT(
         }
     } else {
         printf("RRT failed to find a path to the goal\n");
-        *plan = NULL;
-        *planlength = 0;
     }
 
     // Cleanup

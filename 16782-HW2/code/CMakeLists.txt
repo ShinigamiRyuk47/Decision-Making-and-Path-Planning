@@ -12,6 +12,8 @@ add_executable(verifier src/verifier.cpp)
 
 add_executable(generator src/gen_start-goal_pairs.cpp)
 
+add_executable(planner_v2 src/planner_v2.cpp)
+
 target_compile_definitions(planner PRIVATE MAPS_DIR="${CMAKE_SOURCE_DIR}/maps")
 target_compile_definitions(planner PRIVATE OUTPUT_DIR="${CMAKE_SOURCE_DIR}/output")
 
