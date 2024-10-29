@@ -460,11 +460,11 @@ TreeNode* extend_KDtree(TreeNode* root, double* q, int numJoints, double* map, i
         }
 
         if (!IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
-            // copy(q_prev, q_prev + numJoints, q_new);
-            // break;
-            return nullptr;
+            copy(q_prev, q_prev + numJoints, q_new);
+            break;
+            // return nullptr;
         } else {
-            // copy(q_new, q_new + numJoints, q_prev);
+            copy(q_new, q_new + numJoints, q_prev);
         }
 
         if (configDistance(nearest->q, q, numJoints) < stepsize) {
