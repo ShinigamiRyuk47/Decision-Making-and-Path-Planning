@@ -865,8 +865,8 @@ static void plannerRRTConnect(
     /* TODO: Replace with your implementation */
 
 	int numofsamples = (int)1e5;
-	double sampling_bias = 0.1;  // Probability of sampling the goal
-    double epsilon = 1;  // Reduced step size for finer movements
+	double sampling_bias = 0.2;  // Probability of sampling the goal
+    double epsilon = 0.6;  // Reduced step size for finer movements
 	double target_threshold = 1e-3;
     double step = 0.1;
     bool path_found = false;

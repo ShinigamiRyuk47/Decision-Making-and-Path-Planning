@@ -155,6 +155,19 @@ generator/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/generator.dir/build.make CMakeFiles/generator.dir/build
 .PHONY : generator/fast
 
+#=============================================================================
+# Target rules for targets named planner_v2
+
+# Build rule for target.
+planner_v2: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 planner_v2
+.PHONY : planner_v2
+
+# fast build rule for target.
+planner_v2/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/planner_v2.dir/build.make CMakeFiles/planner_v2.dir/build
+.PHONY : planner_v2/fast
+
 src/gen_start-goal_pairs.o: src/gen_start-goal_pairs.cpp.o
 .PHONY : src/gen_start-goal_pairs.o
 
@@ -203,6 +216,30 @@ src/planner.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/planner.dir/build.make CMakeFiles/planner.dir/src/planner.cpp.s
 .PHONY : src/planner.cpp.s
 
+src/planner_v2.o: src/planner_v2.cpp.o
+.PHONY : src/planner_v2.o
+
+# target to build an object file
+src/planner_v2.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/planner_v2.dir/build.make CMakeFiles/planner_v2.dir/src/planner_v2.cpp.o
+.PHONY : src/planner_v2.cpp.o
+
+src/planner_v2.i: src/planner_v2.cpp.i
+.PHONY : src/planner_v2.i
+
+# target to preprocess a source file
+src/planner_v2.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/planner_v2.dir/build.make CMakeFiles/planner_v2.dir/src/planner_v2.cpp.i
+.PHONY : src/planner_v2.cpp.i
+
+src/planner_v2.s: src/planner_v2.cpp.s
+.PHONY : src/planner_v2.s
+
+# target to generate assembly for a file
+src/planner_v2.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/planner_v2.dir/build.make CMakeFiles/planner_v2.dir/src/planner_v2.cpp.s
+.PHONY : src/planner_v2.cpp.s
+
 src/verifier.o: src/verifier.cpp.o
 .PHONY : src/verifier.o
 
@@ -237,6 +274,7 @@ help:
 	@echo "... rebuild_cache"
 	@echo "... generator"
 	@echo "... planner"
+	@echo "... planner_v2"
 	@echo "... verifier"
 	@echo "... src/gen_start-goal_pairs.o"
 	@echo "... src/gen_start-goal_pairs.i"
@@ -244,6 +282,9 @@ help:
 	@echo "... src/planner.o"
 	@echo "... src/planner.i"
 	@echo "... src/planner.s"
+	@echo "... src/planner_v2.o"
+	@echo "... src/planner_v2.i"
+	@echo "... src/planner_v2.s"
 	@echo "... src/verifier.o"
 	@echo "... src/verifier.i"
 	@echo "... src/verifier.s"
