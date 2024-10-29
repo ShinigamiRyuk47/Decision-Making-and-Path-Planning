@@ -16,10 +16,10 @@
 #include <fstream> // For reading/writing files
 
 /* Input Arguments */
-#define	MAP_IN      prhs[0]
-#define	ARMSTART_IN	prhs[1]
-#define	ARMGOAL_IN     prhs[2]
-#define	PLANNER_ID_IN     prhs[3]
+#define MAP_IN      prhs[0]
+#define ARMSTART_IN prhs[1]
+#define ARMGOAL_IN     prhs[2]
+#define PLANNER_ID_IN     prhs[3]
 
 /* Planner Ids */
 #define RRT         0
@@ -28,17 +28,17 @@
 #define PRM         3
 
 /* Output Arguments */
-#define	PLAN_OUT	plhs[0]
-#define	PLANLENGTH_OUT	plhs[1]
+#define PLAN_OUT  plhs[0]
+#define PLANLENGTH_OUT  plhs[1]
 
 #define GETMAPINDEX(X, Y, XSIZE, YSIZE) (Y*XSIZE + X)
 
 #if !defined(MAX)
-#define	MAX(A, B)	((A) > (B) ? (A) : (B))
+#define MAX(A, B) ((A) > (B) ? (A) : (B))
 #endif
 
 #if !defined(MIN)
-#define	MIN(A, B)	((A) < (B) ? (A) : (B))
+#define MIN(A, B) ((A) < (B) ? (A) : (B))
 #endif
 
 #define PI 3.141592654
@@ -66,8 +66,9 @@ using std::endl;
 /// @param filepath 
 /// @return map, x_size, y_size
 tuple<double*, int, int> loadMap(string filepath) {
+  printf(filepath.c_str());
   std::FILE *f = fopen(filepath.c_str(), "r");
-	if (f) {
+  if (f) {
   }
   else {
     printf("Opening file failed!\n");
@@ -230,7 +231,7 @@ int get_next_point(bresenham_param_t *params)
 
 
 
-int IsValidLineSegment(double x0, double y0, double x1, double y1, double*	map,
+int IsValidLineSegment(double x0, double y0, double x1, double y1, double*  map,
        int x_size, int y_size)
 
 {
@@ -263,7 +264,7 @@ int IsValidLineSegment(double x0, double y0, double x1, double y1, double*	map,
   return 1;
 }
 
-int IsValidArmConfiguration(double* angles, int numofDOFs, double*	map,
+int IsValidArmConfiguration(double* angles, int numofDOFs, double*  map,
        int x_size, int y_size)
 {
     double x0,y0,x1,y1;
@@ -305,18 +306,22 @@ bool equalDoubleArrays(double* v1, double *v2, int size) {
  * */
 int main(int argc, char** argv) {
   double* map;
-	int x_size, y_size;
+  int x_size, y_size;
 
-  tie(map, x_size, y_size) = loadMap(argv[1]);
-	int numOfDOFs = std::stoi(argv[2]); 
-	double* startPos = doubleArrayFromString(argv[3]);
-	double* goalPos = doubleArrayFromString(argv[4]);
-	string inputSolutionFile = argv[5];
+  std::string mapDirPath = MAPS_DIR;
+  std::string mapFilePath = mapDirPath + "/" + argv[1];
+  std::cout << "Reading problem definition from: " << mapFilePath << std::endl;
+  tie(map, x_size, y_size) = loadMap(mapFilePath);
+  int numOfDOFs = std::stoi(argv[2]);
+  double* startPos = doubleArrayFromString(argv[3]);
+  double* goalPos = doubleArrayFromString(argv[4]);
+  std::string outputDir = OUTPUT_DIR;
+  string inputSolutionFile = outputDir + "/" + argv[5];
 
   std::ifstream infile(inputSolutionFile);
   if (!infile.is_open()) {
-      printf("Opening file failed! %s\n", inputSolutionFile.c_str());
-      throw runtime_error("Opening file failed!");
+    printf("Opening file failed! %s\n", inputSolutionFile.c_str());
+    throw runtime_error("Opening file failed!");
   }
   string curLine;
   std::getline(infile, curLine); // Don't care about map
@@ -324,7 +329,6 @@ int main(int argc, char** argv) {
   double* nextPos;
   while (std::getline(infile, curLine)) {
     nextPos = doubleArrayFromString(curLine);
-    
     //// Check nextPos is valid
     if (!IsValidArmConfiguration(nextPos, numOfDOFs, map, x_size, y_size)) {
       infile.close();
@@ -342,10 +346,11 @@ int main(int argc, char** argv) {
     }
     curPos = nextPos;
   }
+
   if (!equalDoubleArrays(nextPos, goalPos, numOfDOFs)) { // Check goal positions match
-      infile.close();
-      printf("Failed verifier!\n");
-      return -1; // -1 is failure
+    infile.close();
+    printf("Failed verifier!\n");
+    return -1; // -1 is failure
   }
   infile.close();
   printf("Passed verifier!\n");
