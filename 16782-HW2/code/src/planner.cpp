@@ -757,9 +757,9 @@ static void plannerRRT(
     int *planlength)
 {
 
-	int numofsamples = (int)5e4;
+	int numofsamples = (int)1e5;
 	double goal_bias = 0.6;  // Probability of sampling the goal
-    double epsilon = 1;  // Reduced step size for finer movements
+    double epsilon = 3;  // Reduced step size for finer movements
 	double goal_threshold = 1e-3;
     double step = 0.1;
 	cout << "Number of samples: " << numofsamples << endl;
@@ -769,7 +769,7 @@ static void plannerRRT(
 	TreeNode* root = insert_KDtree_node(nullptr, armstart_anglesV_rad, 0, numofDOFs, 0);
     TreeNode* goal_node = nullptr;
 
-	for (int i=0; i < numofsamples; i++){
+	for (int i=0; i <= numofsamples; i++){
 
 		cout << "Sample " << i << endl;
 		double* q_rand;
@@ -796,7 +796,8 @@ static void plannerRRT(
 
         if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
             // Set newNode as the parent of the goal_node
-            goal_node = new TreeNode(armgoal_anglesV_rad, 0.0, newNode);
+            // goal_node = new TreeNode(armgoal_anglesV_rad, 0.0, newNode);
+            goal_node = newNode;
             cout << "Goal reached in tree" << endl;
             break;
         }
