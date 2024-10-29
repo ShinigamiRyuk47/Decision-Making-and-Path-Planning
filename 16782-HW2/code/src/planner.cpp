@@ -758,7 +758,7 @@ static void plannerRRT(
 {
 
 	int numofsamples = (int)5e4;
-	double goal_bias = 0.5;  // Probability of sampling the goal
+	double goal_bias = 0.6;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 1e-3;
     double step = 0.1;
@@ -866,7 +866,7 @@ static void plannerRRTConnect(
 	int numofsamples = (int)1e5;
 	double sampling_bias = 0.1;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
-	double target_threshold = 1e3;
+	double target_threshold = 1e-3;
     double step = 0.1;
     bool path_found = false;
     bool switchFlag = true;
@@ -984,7 +984,7 @@ static void plannerRRTStar(
     int numofsamples = (int)1e5;
 	double goal_bias = 0.4;  // Probability of sampling the goal
     double epsilon = 3;  // Reduced step size for finer movements
-	double goal_threshold = 1e3;
+	double goal_threshold = 1e-3;
     double step = 0.1;
     double eta = 2.5;
 
