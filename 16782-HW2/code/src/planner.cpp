@@ -474,7 +474,7 @@ TreeNode* extend_KDtree(TreeNode* root, double* q, int numJoints, double* map, i
     }
     
     // Insert the new configuration into the tree
-    cost_new = nearest->cost + configDistance(nearest->q, q_new, numJoints);
+    cost_new = nearest->cost + conf igDistance(nearest->q, q_new, numJoints);
     TreeNode* new_node = insert_KDtree_node(root, q_new, 0, numJoints, cost_new);  
 
     return new_node; // Return the newly created node
@@ -757,8 +757,8 @@ static void plannerRRT(
     int *planlength)
 {
 
-	int numofsamples = (int)1e6;
-	double goal_bias = 0.1;  // Probability of sampling the goal
+	int numofsamples = (int)5e4;
+	double goal_bias = 0.3;  // Probability of sampling the goal
     double epsilon = 1;  // Reduced step size for finer movements
 	double goal_threshold = 1e-3;
     double step = 0.1;
