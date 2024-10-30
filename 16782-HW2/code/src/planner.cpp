@@ -697,6 +697,7 @@ static void plannerRRTConnect(
 			idx++;
 		}
         cout << "RRT-Connect found a path to the goal with path length " << *planlength << endl;
+        cout << "Number of nodes in Tree: " << treeASize+treeBSize << endl;
 	} else {
 		printf("RRT-Connect failed to find a path.\n");
 		*plan = NULL;
