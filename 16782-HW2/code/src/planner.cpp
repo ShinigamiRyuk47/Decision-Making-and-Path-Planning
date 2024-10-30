@@ -16,13 +16,13 @@
 #include <iostream> // cout, endl
 #include <fstream> // For reading/writing files
 #include <assert.h> 
-
-#include <stdlib.h>
-#include <math.h>
-#include <stdio.h>
-#include <stdbool.h>
+// #include <flann/flann.hpp>
 #include <queue> // For priority queue in A* search
 #include <unordered_map> // For storing graph nodes
+#include <limits> // For setting infinity distance
+#include <memory>
+#include <chrono>
+
 
 /* Input Arguments */
 #define	MAP_IN      prhs[0]
@@ -159,7 +159,6 @@ typedef struct {
 	int XIndex, YIndex;
 	int Flipped;
 } bresenham_param_t;
-
 
 void ContXY2Cell(double x, double y, short unsigned int* pX, short unsigned int *pY, int x_size, int y_size) {
 	double cellsize = 1.0;
@@ -304,6 +303,392 @@ int IsValidArmConfiguration(double* angles, int numofDOFs, double*	map,
 	return 1;
 }
 
+//*******************************************Common helper fcns Start*****************************************************//
+double gen_rand_num(double lower_bound, double upper_bound) {
+	std::random_device rd;
+	std::mt19937 gen(rd());
+	std::uniform_real_distribution<> dis(lower_bound, upper_bound);
+	return dis(gen);
+}
+
+// double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
+// 	double* q = new double[numofDOFs];
+
+//     while (!IsValidArmConfiguration(q, numofDOFs, map, x_size, y_size)) {
+//         for (int i = 0; i < numofDOFs; i++) {
+//             q[i] = gen_rand_num(0, 2*PI);
+//         }
+//     }
+
+// 	return q;
+// }
+
+double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
+    double* q = new double[numofDOFs];
+
+    for (int i = 0; i < numofDOFs; i++) {
+        q[i] = gen_rand_num(0, 2*PI);
+    }
+
+	return q;
+}
+//*******************************************Common helper fcns End*******************************************************//
+
+//**********************************************RRT Helper fcns Start****************************************************//
+struct TreeNode {
+	double* q;
+    double cost;
+	TreeNode* parent;
+	TreeNode* leftchild;
+	TreeNode* rightchild;
+	TreeNode(double* q, double cost = 0.0, TreeNode* parent= nullptr, TreeNode* leftchild= nullptr, TreeNode* rightchild= nullptr) : q(q), cost(cost) ,parent(parent),  leftchild(leftchild), rightchild(rightchild){}
+};
+
+TreeNode* insert_KDtree_node(TreeNode* root, double* q, int depth, int numJoints, double cost) {
+    // Base case: If root is nullptr, create and return a new node
+    if (root == nullptr) {
+        root = new TreeNode(q, cost);
+        cout << "Root node inserted" << endl;
+        return root; // Return the root node which is the newly created node
+    }
+
+    TreeNode* current = root;  // Pointer to traverse the tree
+    TreeNode* parent = nullptr; // Pointer to store the parent of the current node
+    int currentDepth = depth;   // Maintain current depth to calculate the cutting dimension
+
+    while (current != nullptr) {
+        int cutDim = currentDepth % numJoints;  // Determine the cutting dimension
+        parent = current;  // Keep track of the parent node
+
+        // Compare q[cutDim] to decide whether to go left or right
+        if (q[cutDim] < current->q[cutDim]) {
+            // Move to the left child
+            current = current->leftchild;
+        } else {
+            // Move to the right child
+            current = current->rightchild;
+        }
+
+        // Increase the depth at each level
+        currentDepth++;
+    }
+
+    // Now `parent` points to the node where we need to insert the new node
+    int cutDim = (currentDepth - 1) % numJoints;  // Get the correct dimension at this depth
+
+    // Insert the new node as either the left or right child
+    if (q[cutDim] < parent->q[cutDim]) {
+        parent->leftchild = new TreeNode(q, cost, parent);  // Insert as the left child
+        // cout << "Left child node inserted" << endl;
+        return parent->leftchild;  // Return the inserted node
+    } else {
+        parent->rightchild = new TreeNode(q, cost, parent);  // Insert as the right child
+        // cout << "Right child node inserted" << endl;
+        return parent->rightchild;  // Return the inserted node
+    }
+}
+
+double configDistance(double* q1, double* q2, int numJoints) {
+	double dist = 0;
+	for (int i = 0; i < numJoints; i++) {
+        // double diff = fabs(q1[i] - q2[i]);
+		dist += pow(q1[i] - q2[i], 2);
+        // dist += fmin(diff, fabs(2*PI - diff));
+	}
+	return sqrt(dist);
+    // return dist;
+}
+
+// Recursive function to find nearest neighbor in a KD-tree
+TreeNode* nearestNeighbor(TreeNode* root, double* q, int numJoints, int level, TreeNode* bestNode = nullptr, double bestDist = INFINITY) {
+    if (root == nullptr) {
+        return bestNode;
+    }
+
+    // Calculate the distance to the current node
+    double currentDist = configDistance(q, root->q, numJoints);
+
+    // Update best node and best distance if current node is closer
+    if (currentDist < bestDist) {
+        bestDist = currentDist;
+        bestNode = root;
+    }
+
+    // Determine the current dimension to compare (cycling through dimensions)
+    int cutDim = level % numJoints;
+
+    // Recursively search the closer subtree
+    TreeNode* nextBranch = nullptr;
+    TreeNode* oppositeBranch = nullptr;
+
+    if (q[cutDim] < root->q[cutDim]) {
+        nextBranch = root->leftchild;
+        oppositeBranch = root->rightchild;
+    } else {
+        nextBranch = root->rightchild;
+        oppositeBranch = root->leftchild;
+    }
+
+    // Recurse on the side of the tree that is closer to the point
+    bestNode = nearestNeighbor(nextBranch, q, numJoints, level + 1, bestNode, bestDist);
+
+    // If the current best distance crosses the splitting plane, explore the other side
+    if (fabs(q[cutDim] - root->q[cutDim]) < bestDist) {
+        bestNode = nearestNeighbor(oppositeBranch, q, numJoints, level + 1, bestNode, bestDist);
+    }
+
+    return bestNode;
+}
+
+TreeNode* extend_KDtree(TreeNode* root, double* q, int numJoints, double* map, int x_size, int y_size, double epsilon, double step) {
+    // Find the nearest neighbor to the random configuration
+    TreeNode* nearest = nearestNeighbor(root, q, numJoints, 0);
+    if (!nearest) {
+        cout << "Nearest neighbor not found" << endl;
+        return nullptr;
+    }
+
+    // Extend the tree toward the random configuration
+    double* q_new = new double[numJoints];
+    double* q_prev = new double[numJoints];
+    double cost_new = nearest->cost + configDistance(nearest->q, q, numJoints);
+    copy(nearest->q, nearest->q + numJoints, q_prev);
+
+    for (double stepsize = step; stepsize <= epsilon; stepsize += step) {
+        for (int i = 0; i < numJoints; i++) {
+            q_new[i] = nearest->q[i] + stepsize * (q[i] - nearest->q[i])/configDistance(nearest->q, q, numJoints);
+        }
+
+        if (!IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
+            copy(q_prev, q_prev + numJoints, q_new);
+            break;
+            // return nullptr;
+        } else {
+            copy(q_new, q_new + numJoints, q_prev);
+        }
+
+        if (configDistance(nearest->q, q, numJoints) < stepsize) {
+            copy(q, q + numJoints, q_new);
+            break;
+        }
+    }
+    
+    // Insert the new configuration into the tree
+    cost_new = nearest->cost + configDistance(nearest->q, q_new, numJoints);
+    TreeNode* new_node = insert_KDtree_node(root, q_new, 0, numJoints, cost_new);  
+
+    return new_node; // Return the newly created node
+}
+
+// Function to backtrack from the goal node to the start node and return the path
+vector<TreeNode*> backtrackPath(TreeNode* goal_node) {
+    vector<TreeNode*> path;
+    
+    // Start at the goal node and backtrack to the root using the parent pointers
+    TreeNode* current = goal_node;
+    while (current != nullptr) {
+        path.push_back(current);  // Add the current node to the path
+        current = current->parent;  // Move to the parent node
+    }
+
+    // The path is currently from goal to start, so we reverse it to go from start to goal
+    std::reverse(path.begin(), path.end());
+
+    return path;  // Return the path from start to goal
+}
+
+//*****************************************RRT Helper fcns End*******************************************************//
+
+//*****************************************RRT Star Helper fcns Start***********************************************//
+
+bool IsValidInterplolation(double* q1, double* q2, int numJoints, double* map, int x_size, int y_size, double step) {
+    double dist = configDistance(q1, q2, numJoints);
+    double* q = new double[numJoints];
+    for (double t = 0; t < dist; t += step) {
+        for (int i = 0; i < numJoints; i++) {
+            q[i] = q1[i] + t/dist * (q2[i] - q1[i]);
+        }
+        if (!IsValidArmConfiguration(q, numJoints, map, x_size, y_size)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Recursive function to count nodes in a KD-tree
+int countNodes(TreeNode* node) {
+    if (node == nullptr) {
+        return 0;
+    }
+    // Count current node + count of left subtree + count of right subtree
+    return 1 + countNodes(node->leftchild) + countNodes(node->rightchild);
+}
+
+vector<TreeNode*> findNeighbours(TreeNode* root, double* q_new, double radius, int numJoints) {
+    vector<TreeNode*> neighbors;
+    vector<TreeNode*> queue;
+    queue.push_back(root);
+
+    while (!queue.empty()) {
+        TreeNode* current = queue.back();
+        queue.pop_back();
+
+        if (configDistance(current->q, q_new, numJoints) < radius) {
+            neighbors.push_back(current);
+        }
+
+        if (current->leftchild != nullptr) {
+            queue.push_back(current->leftchild);
+        }
+        if (current->rightchild != nullptr) {
+            queue.push_back(current->rightchild);
+        }
+    }
+
+    return neighbors;
+}
+
+TreeNode* extend_KDtree_star(TreeNode* root, double* q , int numJoints, double* map, int x_size, int y_size, double epsilon, double step, double eta) {
+
+    // Find the nearest neighbor to the random configuration
+    TreeNode* nearest = nearestNeighbor(root, q, numJoints, 0);
+    if (!nearest) {
+        cout << "Nearest neighbor not found" << endl;
+        return nullptr;
+    }
+
+    // Extend the tree toward the random configuration
+    double* q_new = new double[numJoints];
+    double* q_prev = new double[numJoints];
+    double cost_new = nearest->cost;
+    copy(nearest->q, nearest->q + numJoints, q_prev);
+
+    double stepsize = step;
+    for (double stepsize = step; stepsize <= epsilon; stepsize += step) {
+        for (int i = 0; i < numJoints; i++) {
+            q_new[i] = nearest->q[i] + stepsize * (q[i] - nearest->q[i])/configDistance(nearest->q, q, numJoints);
+        }
+
+        if (!IsValidArmConfiguration(q_new, numJoints, map, x_size, y_size)) {
+            copy(q_prev, q_prev + numJoints, q_new);
+            break;
+        } else {
+            copy(q_new, q_new + numJoints, q_prev);
+        }
+
+        if (configDistance(nearest->q, q, numJoints) < stepsize) {
+            copy(q, q + numJoints, q_new);
+            break;
+        }
+    }
+    
+    // Insert the new configuration into the tree
+    cost_new = nearest->cost + configDistance(nearest->q, q_new, numJoints);
+    
+    TreeNode* best_parent = nearest;
+    int numNodes = countNodes(root);
+    double radius = eta * sqrt(log(numNodes+1)/(numNodes+1));
+
+    vector<TreeNode*> neighbors = findNeighbours(root, q_new, radius, numJoints);
+
+    for (TreeNode* neighbour : neighbors) {
+        double cost = neighbour->cost + configDistance(neighbour->q, q_new, numJoints);
+        if (cost < cost_new && IsValidInterplolation(neighbour->q, q_new, numJoints, map, x_size, y_size, step)) {
+            best_parent = neighbour;
+            cost_new = cost;
+        }
+    }
+
+    TreeNode* new_node = insert_KDtree_node(root, q_new, 0, numJoints, cost_new);
+    return new_node;
+}
+
+//*****************************************RRT Star Helper fcns end***********************************************//
+
+//******************************************PRM Helper fcns Start****************************************************//
+// Structure for storing graph nodes
+struct GraphNode {
+    double* q;   // Configuration (joint angles)
+    double cost;
+    vector<GraphNode*> neighbors; // Neighboring nodes in the graph
+    GraphNode(double* q, double cost = INFINITY) : q(q), cost(cost) {}
+};
+
+// Function to connect nearby nodes in the roadmap
+void connectGraphNodes(GraphNode* node, vector<GraphNode*>& G, int numJoints, double* map, int x_size, int y_size, double connection_radius, double step) {
+	// Iterate through all nodes in the roadmap
+	for (GraphNode* neighbor : G) {
+		// Skip the same node
+		// Check if the distance between the nodes is less than the connection radius
+		if (node != neighbor && configDistance(node->q, neighbor->q, numJoints) < connection_radius) {
+            if (IsValidInterplolation(node->q, neighbor->q, numJoints, map, x_size, y_size, step)) {
+                node->neighbors.push_back(neighbor);
+                neighbor->neighbors.push_back(node);
+            }
+		}
+	}
+}
+
+vector<GraphNode*> graphSearch(GraphNode* startNode, GraphNode* goalNode, int numofDOFs, const vector<GraphNode*>& roadmap) {
+    std::unordered_map<GraphNode*, double> dist;
+    std::unordered_map<GraphNode*, GraphNode*> prev;
+    std::priority_queue<pair<double, GraphNode*>, vector<pair<double, GraphNode*>>, std::greater<>> pq;
+
+    for (auto& node : roadmap) {
+        dist[node] = std::numeric_limits<double>::infinity();
+		prev[node] = nullptr;  // Initialize previous nodes to null
+    }
+    dist[startNode] = 0;
+    pq.push({0, startNode});
+
+    while (!pq.empty()) {
+        GraphNode* current = pq.top().second;
+        pq.pop();
+
+		// Debug: Output current node
+        cout << "Exploring node with config: ";
+        for (int i = 0; i < numofDOFs; i++) {
+            cout << current->q[i] << " ";
+        }
+        cout << endl;
+
+        if (current == goalNode) {
+            // Goal reached, backtrack to construct the path
+            vector<GraphNode*> path;
+            for (GraphNode* node = goalNode; node != nullptr; node = prev[node]) {
+				if (node == nullptr) {
+					cout << "Error: node is null during path construction." << endl;
+					break;
+				}
+                path.push_back(node);
+            }
+            std::reverse(path.begin(), path.end());
+            return path;
+        }
+
+        // Explore neighbors
+        for (GraphNode* neighbor : current->neighbors) {
+            double alt = dist[current] + configDistance(current->q, neighbor->q, numofDOFs);
+            if (alt < dist[neighbor]) {
+                dist[neighbor] = alt;
+                prev[neighbor] = current;
+                pq.push({alt, neighbor});
+
+				// Debug: Output updated neighbor
+                cout << "Updating neighbor: ";
+                for (int i = 0; i < numofDOFs; i++) {
+                    cout << neighbor->q[i] << " ";
+                }
+                cout << " with dist: " << alt << endl;
+            }
+        }
+    }
+    return {}; // Return empty path if no path found
+}
+
+//******************************************PRM Helper fcns End******************************************************//
+
+
 //*******************************************************************************************************************//
 //                                                                                                                   //
 //                                          DEFAULT PLANNER FUNCTION                                                 //
@@ -340,6 +725,7 @@ void planner(
     *plan = (double**) malloc(numofsamples*sizeof(double*));
     int firstinvalidconf = 1;
     for (i = 0; i < numofsamples; i++){
+		cout << "Sample " << i << endl;
         (*plan)[i] = (double*) malloc(numofDOFs*sizeof(double)); 
         for(j = 0; j < numofDOFs; j++){
             (*plan)[i][j] = armstart_anglesV_rad[j] + ((double)(i)/(numofsamples-1))*(armgoal_anglesV_rad[j] - armstart_anglesV_rad[j]);
@@ -360,68 +746,6 @@ void planner(
 //                                                                                                                   //
 //*******************************************************************************************************************//
 
-// Node structure for RRT
-typedef struct RRTNode {
-    double* config;           // Configuration of the arm
-    struct RRTNode* parent;   // Pointer to the parent node
-	double cost;
-} RRTNode;
-
-// Function to calculate the Euclidean distance between two configurations
-double calculateDistance(double* config1, double* config2, int numofDOFs) {
-    double distance = 0.0;
-    for (int i = 0; i < numofDOFs; i++) {
-        distance += pow(config1[i] - config2[i], 2);
-    }
-    return sqrt(distance);
-}
-
-// Function to calculate the cost based on joint angle differences with wraparound
-double calculateCost(double* config1, double* config2, int numofDOFs) {
-    double cost = 0.0;
-    for (int i = 0; i < numofDOFs; i++) {
-        double difsPos = fabs(config1[i] - config2[i]);
-        cost += fmin(difsPos, fabs(2 * PI - difsPos));  // Minimum of direct and wraparound difference
-    }
-    return cost;
-}
-
-// Function to generate random configuration
-void generateRandomConfig(double* randConfig, int numofDOFs) {
-    for (int i = 0; i < numofDOFs; i++) {
-        randConfig[i] = ((double) rand() / RAND_MAX) * 2 * PI;  // Assuming joint limits are [0, 2*PI]
-    }
-}
-
-// Function to find the nearest node in the tree
-RRTNode* findNearestNode(RRTNode** tree, int treeSize, double* randConfig, int numofDOFs) {
-    RRTNode* nearest = tree[0];
-    double minCost = calculateCost(tree[0]->config, randConfig, numofDOFs);
-    for (int i = 1; i < treeSize; i++) {
-        double cost = calculateCost(tree[i]->config, randConfig, numofDOFs);
-        if (cost < minCost) {
-            minCost = cost;
-            nearest = tree[i];
-        }
-    }
-    return nearest;
-}
-
-// Function to steer the tree towards the random configuration
-void steer(double* nearestConfig, double* randConfig, double* newConfig, int numofDOFs, double stepSize) {
-    double distance = calculateDistance(nearestConfig, randConfig, numofDOFs); //not using Eulicdian Distance here
-	double totalCost = calculateCost(nearestConfig, randConfig, numofDOFs);
-    if (totalCost < stepSize) {
-        for (int i = 0; i < numofDOFs; i++) {
-            newConfig[i] = randConfig[i];
-        }
-    } else {
-        for (int i = 0; i < numofDOFs; i++) {
-            newConfig[i] = nearestConfig[i] + (randConfig[i] - nearestConfig[i]) * stepSize / distance;
-        }
-    }
-}
-
 static void plannerRRT(
     double *map,
     int x_size,
@@ -431,91 +755,95 @@ static void plannerRRT(
     int numofDOFs,
     double ***plan,
     int *planlength)
-	/* TODO: Replace with your implementation */
 {
-    // Initialize RRT
-    int maxIterations = 100000;
-    double stepSize = PI / 15;  // Step size for moving towards random configurations
-    double goalBias = 0.1;      // Probability of directly sampling the goal
 
-    RRTNode** tree = (RRTNode**) malloc(maxIterations * sizeof(RRTNode*));
-    tree[0] = (RRTNode*) malloc(sizeof(RRTNode));
-    tree[0]->config = (double*) malloc(numofDOFs * sizeof(double));
-    for (int i = 0; i < numofDOFs; i++) {
-        tree[0]->config[i] = armstart_anglesV_rad[i];
-    }
-    tree[0]->parent = NULL;
+	int numofsamples = (int)1e5;
+	double goal_bias = 0.6;  // Probability of sampling the goal
+    double epsilon = 3;  // Reduced step size for finer movements
+	double goal_threshold = 1e-3;
+    double step = 0.1;
+	cout << "Number of samples: " << numofsamples << endl;
 
-    int treeSize = 1;
-    bool goalReached = false;
+	cout << "Initializing RRT..." << endl;
 
-    for (int iter = 0; iter < maxIterations; iter++) {
-        // Step 1: Sample random configuration
-        double* randConfig = (double*) malloc(numofDOFs * sizeof(double));
-        if ((double) rand() / RAND_MAX < goalBias) {
-            // With goalBias probability, sample the goal directly
-            for (int i = 0; i < numofDOFs; i++) {
-                randConfig[i] = armgoal_anglesV_rad[i];
-            }
+	TreeNode* root = insert_KDtree_node(nullptr, armstart_anglesV_rad, 0, numofDOFs, 0);
+    TreeNode* goal_node = nullptr;
+
+	for (int i=0; i <= numofsamples; i++){
+
+		cout << "Sample " << i << endl;
+		double* q_rand;
+
+		if (((double)rand() / RAND_MAX) < goal_bias) {
+            q_rand = armgoal_anglesV_rad;  // Use the goal configuration
         } else {
-            generateRandomConfig(randConfig, numofDOFs);
+            q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+            if (q_rand) {
+                // Valid configuration generated
+            } else {
+                cout << "Invalid configuration generated \nAttempting to generate again... " << endl;
+                continue;  
+            }
         }
 
-        // Step 2: Find nearest node in the tree
-        RRTNode* nearestNode = findNearestNode(tree, treeSize, randConfig, numofDOFs);
+		// Try to extend the tree toward the random sample
+        TreeNode* newNode = extend_KDtree(root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step);
 
-        // Step 3: Steer towards the random configuration
-        double* newConfig = (double*) malloc(numofDOFs * sizeof(double));
-        steer(nearestNode->config, randConfig, newConfig, numofDOFs, stepSize);
-
-        // Step 4: Check validity of the new configuration
-        if (!IsValidArmConfiguration(newConfig, numofDOFs, map, x_size, y_size)) {
-            free(randConfig);
-            free(newConfig);
+        if (!newNode){
+            cout << "Failed to extend tree" << endl;
             continue;
         }
 
-        // Step 5: Add the new configuration to the tree
-        tree[treeSize] = (RRTNode*) malloc(sizeof(RRTNode));
-        tree[treeSize]->config = newConfig;
-        tree[treeSize]->parent = nearestNode;
-        treeSize++;
-
-        // Step 6: Check if we have reached the goal
-        if (calculateCost(newConfig, armgoal_anglesV_rad, numofDOFs) < 1e-3) { 
-            goalReached = true;
+        if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
+            // Set newNode as the parent of the goal_node
+            // goal_node = new TreeNode(armgoal_anglesV_rad, 0.0, newNode);
+            goal_node = newNode;
+            cout << "Goal reached in tree" << endl;
             break;
         }
+	}
 
-        free(randConfig);
-    }
+	if (goal_node) {
+        cout << "Extracting path..." << endl;
+        vector<TreeNode*> path = backtrackPath(goal_node);
+        *planlength = path.size();
 
-    // Step 7: If goal reached, construct the path
-    if (goalReached) {
-        *planlength = 0;
-        RRTNode* currentNode = tree[treeSize - 1];
-        while (currentNode != NULL) {
-            (*planlength)++;
-            currentNode = currentNode->parent;
-        }
-
-        *plan = (double**) malloc((*planlength) * sizeof(double*));
-        currentNode = tree[treeSize - 1];
-        for (int i = *planlength - 1; i >= 0; i--) {
-            (*plan)[i] = (double*) malloc(numofDOFs * sizeof(double));
-            for (int j = 0; j < numofDOFs; j++) {
-                (*plan)[i][j] = currentNode->config[j];
+        if (*planlength > 0) {
+            *plan = (double**)malloc(*planlength * sizeof(double*));
+            if (!*plan) {
+                cout << "Failed to allocate memory for plan" << endl;
+                return;
             }
-            currentNode = currentNode->parent;
-        }
 
-        cout << "RRT found a path to the goal with path length " << *planlength << endl;
-        cout << "Number of nodes in tree: " << treeSize << "\n" << endl;
+            for (int i = 0; i < *planlength; i++) {
+                (*plan)[i] = new double[numofDOFs]; 
+                if (!(*plan)[i]) {
+                    cout << "Failed to allocate memory for plan[" << i << "]" << endl;
+                    // Clean up previously allocated memory
+                    for (int j = 0; j < i; j++) {
+                        delete[] (*plan)[j];
+                    }
+                    free(*plan);
+                    *plan = NULL;
+                    *planlength = 0;
+                    return;
+                }
+                for (int j = 0; j < numofDOFs; j++) {
+                    (*plan)[i][j] = path[i]->q[j];
+                }
+            }
+            cout << "Path found via RRT" << endl;
+            cout << "Path length: " << *planlength << endl;
+        } else {
+            cout << "No valid path found via RRT" << endl;
+        }
     } else {
-        cout << "Failed to find path via RRT" << endl;
+        cout << "Failed to find a path to the goal via RRT." << endl;
+        cout << "Attempting default planner..." << endl;
+        planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
-    return;
+    cout << "RRT planning completed" << endl;
 }
 
 //*******************************************************************************************************************//
@@ -523,38 +851,6 @@ static void plannerRRT(
 //                                         RRT CONNECT IMPLEMENTATION                                                //
 //                                                                                                                   //
 //*******************************************************************************************************************//
-
-// Attempt to connect TreeA to TreeB, return true if connected
-bool connectTrees(RRTNode** treeA, int* treeASize, RRTNode** treeB, int* treeBSize, double* goalConfig, int numofDOFs, double* map, int x_size, int y_size, double stepSize) {
-    // Find the nearest node in TreeA to the goalConfig
-    RRTNode* nearestNode = findNearestNode(treeA, *treeASize, goalConfig, numofDOFs);
-
-    // Create a new configuration by steering from nearestNode to goalConfig
-    double* newConfig = (double*) malloc(numofDOFs * sizeof(double));
-    steer(nearestNode->config, goalConfig, newConfig, numofDOFs, stepSize);
-    
-    // Check if the new configuration is valid
-    if (IsValidArmConfiguration(newConfig, numofDOFs, map, x_size, y_size)) {
-        // Add the new configuration to TreeA
-        treeA[*treeASize] = (RRTNode*) malloc(sizeof(RRTNode));
-        treeA[*treeASize]->config = newConfig;
-        treeA[*treeASize]->parent = nearestNode;
-        (*treeASize)++;
-
-        // Now, check if the new configuration in TreeA is close to any node in TreeB
-        RRTNode* nearestInTreeB = findNearestNode(treeB, *treeBSize, newConfig, numofDOFs);
-        double cost = calculateCost(newConfig, nearestInTreeB->config, numofDOFs);
-
-        if (cost < stepSize) { // Use step size as a threshold to check if the trees are connected
-            return true;  // Trees are connected
-        }
-    } else {
-        // Free the configuration if it was invalid
-        free(newConfig);
-    }
-
-    return false;  // Trees are not connected
-}
 
 static void plannerRRTConnect(
     double *map,
@@ -566,160 +862,112 @@ static void plannerRRTConnect(
     double ***plan,
     int *planlength)
 {
-	/* TODO: Replace with your implementation */
+    /* TODO: Replace with your implementation */
 
-    int maxIterations = 10000;
-    double stepSize = PI / 15;  // Step size for steering
-	double goalBias = 0.1; //goal biasing
-    // Initialize two trees: TreeA (start tree), TreeB (goal tree)
-    RRTNode** TreeA = (RRTNode**) malloc(maxIterations * sizeof(RRTNode*));
-    RRTNode** TreeB = (RRTNode**) malloc(maxIterations * sizeof(RRTNode*));
+	int numofsamples = (int)1e5;
+	double sampling_bias = 0.2;  // Probability of sampling the goal
+    double epsilon = 0.6;  // Reduced step size for finer movements
+	double target_threshold = 1e-3;
+    double step = 0.1;
+    bool path_found = false;
+    bool switchFlag = true;
 
-    TreeA[0] = (RRTNode*) malloc(sizeof(RRTNode));
-    TreeA[0]->config = (double*) malloc(numofDOFs * sizeof(double));
-    for (int i = 0; i < numofDOFs; i++) {
-        TreeA[0]->config[i] = armstart_anglesV_rad[i];
-    }
-    TreeA[0]->parent = NULL;
-    int treeASize = 1;
+	cout << "Initializing RRT Connect..." << endl;
 
-    TreeB[0] = (RRTNode*) malloc(sizeof(RRTNode));
-    TreeB[0]->config = (double*) malloc(numofDOFs * sizeof(double));
-    for (int i = 0; i < numofDOFs; i++) {
-        TreeB[0]->config[i] = armgoal_anglesV_rad[i];
-    }
-    TreeB[0]->parent = NULL;
-    int treeBSize = 1;
+    TreeNode* start_root = insert_KDtree_node(nullptr, armstart_anglesV_rad, 0, numofDOFs, 0);
+    TreeNode* goal_root = insert_KDtree_node(nullptr, armgoal_anglesV_rad, 0, numofDOFs, 0);
+    TreeNode* newNode_s = nullptr;
+    TreeNode* newNode_g = nullptr;
 
-    bool connected = false;
-    for (int iter = 0; iter < maxIterations; iter++) {
-        // Sample a random configuration
-        double* randConfig = (double*) malloc(numofDOFs * sizeof(double));
-        // generateRandomConfig(randConfig, numofDOFs);
-		if ((double)rand() / RAND_MAX < goalBias) {
-            // Bias towards the goal configuration
-            for (int i = 0; i < numofDOFs; i++) {
-                randConfig[i] = armgoal_anglesV_rad[i];
-            }
+    for (int i=0; i <= numofsamples; i++){
+		cout << "Sample " << i << endl;
+		double* q_rand;
+
+		if (((double)rand() / RAND_MAX) < sampling_bias) {
+            if (switchFlag) {q_rand = armgoal_anglesV_rad;}  // Use the goal configuration
+            else {q_rand = armstart_anglesV_rad;}
         } else {
-            // Generate a random configuration
-            generateRandomConfig(randConfig, numofDOFs);
-        }
-        // Step 1: Grow TreeA towards the random configuration
-        if (connectTrees(TreeA, &treeASize, TreeB, &treeBSize, randConfig, numofDOFs, map, x_size, y_size, stepSize)) {
-            connected = true;
-            //free(randConfig);
-            break;
+            q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+			if (!q_rand) {
+                cout << "Failed to generate random configuration" << endl;
+                continue;
+            }
         }
 
-        // Step 2: Grow TreeB towards the newly extended node in TreeA
-        if (connectTrees(TreeB, &treeBSize, TreeA, &treeASize, randConfig, numofDOFs, map, x_size, y_size, stepSize)) {
-            connected = true;
-            //free(randConfig);
-            break;
+		// Try to extend the tree toward the random sample
+        if (switchFlag) {
+            newNode_s = extend_KDtree(start_root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step);
+            newNode_g = extend_KDtree(goal_root, newNode_s->q, numofDOFs, map, x_size, y_size, INFINITY, step);
+            if (newNode_g == nullptr || newNode_s == nullptr) {
+                cout << "Failed to extend tree" << endl;
+                switchFlag = false;
+                continue;
+            }
+
+            if (configDistance(newNode_s->q, newNode_g->q, numofDOFs) < target_threshold) {
+                // Set newNode as the parent of the goal_node
+                path_found = true;
+                cout << "Goal reached in tree" << endl;
+                break;
+            }
+            switchFlag = false;
+        } else {
+            newNode_g = extend_KDtree(goal_root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step);
+            newNode_s = extend_KDtree(start_root, newNode_g->q, numofDOFs, map, x_size, y_size, INFINITY, step);
+
+            if (newNode_g == nullptr || newNode_s == nullptr) {
+                cout << "Failed to extend tree" << endl;
+                switchFlag = true;
+                continue;
+            }
+
+            if (configDistance(newNode_s->q, newNode_g->q, numofDOFs) < target_threshold) {
+                // Set newNode as the parent of the goal_node
+                path_found = true;
+                cout << "Goal reached in tree" << endl;
+                break;
+            }
+            switchFlag = true;
         }
-
-        free(randConfig);
-
-		// Swap the trees (TreeA becomes TreeB and vice versa)
-		// RRTNode** tempTree = TreeA;
-		// TreeA = TreeB;
-		// TreeB = tempTree;
-
-		// int tempSize = treeASize;
-		// treeASize = treeBSize;
-		// treeBSize = tempSize;
-    }
-
-    if (connected) {
-		// Path has been found, reconstruct the plan
-		*planlength = 0;
-
-		// Get the newly added node in TreeA that connects to TreeB
-		RRTNode* connectingNodeA = TreeA[treeASize - 1];
-
-		// Find the nearest node in TreeB to connectingNodeA
-		RRTNode* nearestInTreeB = findNearestNode(TreeB, treeBSize, connectingNodeA->config, numofDOFs);
-
-		// Step 1: Count the number of nodes in TreeA (from start to connectingNodeA)
-		RRTNode* currentNode = connectingNodeA; // Start from the connecting node in TreeA
-		while (currentNode != NULL) {
-			(*planlength)++;
-			currentNode = currentNode->parent;
-		}
-
-		// Step 2: Count the number of nodes in TreeB (from nearestInTreeB to the goal)
-		currentNode = nearestInTreeB; // Start from the nearest node in TreeB
-		while (currentNode != NULL) {
-			(*planlength)++;
-			currentNode = currentNode->parent;
-		}
-
-		// Allocate memory for the plan
-		*plan = (double**) malloc((*planlength) * sizeof(double*));
-		int idx = 0;
-
-		// Step 3: Trace TreeA from the start to connectingNodeA (forward order)
-		currentNode = connectingNodeA; // Start from the connecting node in TreeA
-		RRTNode* tempStack[treeASize]; // Stack to reverse TreeA trace
-
-		int tempIdx = 0;
-		while (currentNode != NULL) {
-			tempStack[tempIdx++] = currentNode; // Push nodes onto the stack
-			currentNode = currentNode->parent;
-		}
-
-		// Pop from the stack to get TreeA in correct order (from start to connection)
-		for (int i = tempIdx - 1; i >= 0; i--) {
-			(*plan)[idx] = (double*) malloc(numofDOFs * sizeof(double));
-			for (int j = 0; j < numofDOFs; j++) {
-				(*plan)[idx][j] = tempStack[i]->config[j];
-			}
-			idx++;
-		}
-
-		// Step 4: Trace TreeB from nearestInTreeB to the goal and reverse it
-		currentNode = nearestInTreeB; // Start from nearest node in TreeB
-		RRTNode* tempStackB[treeBSize]; // Stack to reverse TreeB trace
-
-		int tempIdxB = 0;
-		while (currentNode != NULL) {
-			tempStackB[tempIdxB++] = currentNode; // Push nodes from TreeB onto the stack
-			currentNode = currentNode->parent;
-		}
-
-		// Pop from the stack to get TreeB in the correct order (from connection to goal)
-		for (int i = 0; i < tempIdxB; i++) { // Pop in reverse order
-			(*plan)[idx] = (double*) malloc(numofDOFs * sizeof(double));
-			for (int j = 0; j < numofDOFs; j++) {
-				(*plan)[idx][j] = tempStackB[i]->config[j];
-			}
-			idx++;
-		}
-        cout << "RRT-Connect found a path to the goal with path length " << *planlength << endl;
-        cout << "Number of nodes in Tree: " << treeASize+treeBSize << endl;
-	} else {
-		printf("RRT-Connect failed to find a path.\n");
-		*plan = NULL;
-		*planlength = 0;
 	}
+
+    if (path_found) {
+        cout << "Extracting path..." << endl;
+
+        // Backtrack from the goal node in the goal tree
+        vector<TreeNode*> path_goal = backtrackPath(newNode_g);  // From goal to connection point
+
+        // Backtrack from the start node in the start tree
+        vector<TreeNode*> path_start = backtrackPath(newNode_s);  // From start to connection point
+
+        // Combine the paths
+        vector<TreeNode*> full_path = path_start;
+        full_path.insert(full_path.end(), path_goal.rbegin(), path_goal.rend());  // Concatenate in reverse order
+
+        // Convert the path to the plan array format
+        *planlength = full_path.size();
+
+        *plan = (double**)malloc(*planlength * sizeof(double*));
+        for (int i = 0; i < *planlength; i++) {
+            (*plan)[i] = new double[numofDOFs];
+            for (int j = 0; j < numofDOFs; j++) {
+                (*plan)[i][j] = full_path[i]->q[j];
+            }
+        }
+
+        cout << "Path found and extracted via RRT Connect" << endl;
+        cout << "Path length: " << *planlength << endl;
+    } else {
+        cout << "Failed to find a path to the goal via RRT Connect" << endl;
+        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
+    }
 }
+
 //*******************************************************************************************************************//
 //                                                                                                                   //
 //                                           RRT STAR IMPLEMENTATION                                                 //
 //                                                                                                                   //
 //*******************************************************************************************************************//
-
-// Find the neighboring nodes within a given radius
-void findNeighbors(RRTNode** tree, int treeSize, double* newConfig, int numofDOFs, double radius, RRTNode** neighbors, int* numNeighbors) {
-    *numNeighbors = 0;
-    for (int i = 0; i < treeSize; i++) {
-        if (calculateCost(tree[i]->config, newConfig, numofDOFs) < radius) {
-            neighbors[*numNeighbors] = tree[i];
-            (*numNeighbors)++;
-        }
-    }
-}
 
 static void plannerRRTStar(
     double *map,
@@ -732,124 +980,87 @@ static void plannerRRTStar(
     int *planlength)
 {
     /* TODO: Replace with your implementation */
+    // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
 
-    int maxIterations = 100000;
-    double stepSize = PI / 10;  // Step size for steering
-    double radius = PI / 3;     // Radius for rewiring
-	double goalBias = 0.1;  // Goal bias probability 
+    int numofsamples = (int)1e5;
+	double goal_bias = 0.4;  // Probability of sampling the goal
+    double epsilon = 3;  // Reduced step size for finer movements
+	double goal_threshold = 1e-3;
+    double step = 0.1;
+    double eta = 2.5;
 
-	srand(time(NULL));
+    TreeNode* root = insert_KDtree_node(nullptr, armstart_anglesV_rad, 0, numofDOFs, 0.0);
+    TreeNode* goal_node = nullptr;
 
-    // Initialize the tree with the start node
-    RRTNode** tree = (RRTNode**) malloc(maxIterations * sizeof(RRTNode*));
-    tree[0] = (RRTNode*) malloc(sizeof(RRTNode));
-    tree[0]->config = (double*) malloc(numofDOFs * sizeof(double));
-    for (int i = 0; i < numofDOFs; i++) {
-        tree[0]->config[i] = armstart_anglesV_rad[i];
-    }
-    tree[0]->parent = NULL;
-    tree[0]->cost = 0.0;
-    int treeSize = 1;
+    for (int i=0; i <= numofsamples; i++){
+        cout << "Sample " << i << endl;
+		double* q_rand;
 
-    bool goalReached = false;
-    RRTNode* goalNode = NULL;
-
-    for (int iter = 0; iter < maxIterations; iter++) {
-        // Sample a random configuration
-        double* randConfig = (double*) malloc(numofDOFs * sizeof(double));
-        
-		// Step 1: Sample a random configuration with goal bias
-        if ((double)rand() / RAND_MAX < goalBias) {
-            // Bias towards the goal configuration
-            for (int i = 0; i < numofDOFs; i++) {
-                randConfig[i] = armgoal_anglesV_rad[i];
-            }
+		if (((double)rand() / RAND_MAX) < goal_bias) {
+            q_rand = armgoal_anglesV_rad;  // Use the goal configuration
         } else {
-            // Generate a random configuration
-            generateRandomConfig(randConfig, numofDOFs);
+            q_rand = gen_rand_config(numofDOFs, map, x_size, y_size);
+			if (!q_rand) {
+                cout << "Failed to generate random configuration" << endl;
+                continue;
+            }
         }
 
+        // extend and rewire the tree
+        TreeNode* newNode = extend_KDtree_star(root, q_rand, numofDOFs, map, x_size, y_size, epsilon, step, eta);
+        if (!newNode){
+            cout << "Failed to extend tree" << endl;
+            continue;
+        }
 
-        // Find the nearest node in the tree
-        RRTNode* nearestNode = findNearestNode(tree, treeSize, randConfig, numofDOFs);
+        if (configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs) < goal_threshold) {
+            // Set newNode as the parent of the goal_node
+            goal_node = new TreeNode(armgoal_anglesV_rad, newNode->cost + configDistance(newNode->q, armgoal_anglesV_rad, numofDOFs), newNode);
+            cout << "Goal reached in tree" << endl;
+            break;
+        }
+    }
 
-        // Steer towards the random configuration
-        double* newConfig = (double*) malloc(numofDOFs * sizeof(double));
-        steer(nearestNode->config, randConfig, newConfig, numofDOFs, stepSize);
+    if (goal_node) {
+        cout << "Extracting path..." << endl;
+        vector<TreeNode*> path = backtrackPath(goal_node);
+        *planlength = path.size();
 
-        // Check if the new configuration is valid
-        if (IsValidArmConfiguration(newConfig, numofDOFs, map, x_size, y_size)) {
-            // Create a new node
-            RRTNode* newNode = (RRTNode*) malloc(sizeof(RRTNode));
-            newNode->config = newConfig;
-            newNode->parent = nearestNode;
-            newNode->cost = nearestNode->cost + calculateCost(nearestNode->config, newConfig, numofDOFs);
-            tree[treeSize++] = newNode;
-
-            // Check if the new node is close to the goal
-            if (calculateCost(newConfig, armgoal_anglesV_rad, numofDOFs) < 1e-3) { //changed to 1e-3 from step size
-                goalReached = true;
-                goalNode = newNode;
-                break;
+        if (*planlength > 0) {
+            *plan = (double**)malloc(*planlength * sizeof(double*));
+            if (!*plan) {
+                cout << "Failed to allocate memory for plan" << endl;
+                return;
             }
 
-            // Rewiring: Find neighbors and attempt to rewire
-            RRTNode* neighbors[treeSize];
-            int numNeighbors = 0;
-            findNeighbors(tree, treeSize, newConfig, numofDOFs, radius, neighbors, &numNeighbors);
-
-            for (int i = 0; i < numNeighbors; i++) {
-                double costThroughNewNode = newNode->cost + calculateCost(newNode->config, neighbors[i]->config, numofDOFs);
-                if (costThroughNewNode < neighbors[i]->cost) {
-                    neighbors[i]->parent = newNode;
-                    neighbors[i]->cost = costThroughNewNode;
+            for (int i = 0; i < *planlength; i++) {
+                (*plan)[i] = new double[numofDOFs]; 
+                if (!(*plan)[i]) {
+                    cout << "Failed to allocate memory for plan[" << i << "]" << endl;
+                    // Clean up previously allocated memory
+                    for (int j = 0; j < i; j++) {
+                        delete[] (*plan)[j];
+                    }
+                    free(*plan);
+                    *plan = NULL;
+                    *planlength = 0;
+                    return;
+                }
+                for (int j = 0; j < numofDOFs; j++) {
+                    (*plan)[i][j] = path[i]->q[j];
                 }
             }
+            cout << "Path found via RRT Star" << endl;
+            cout << "Path length: " << *planlength << endl;
+        } else {
+            cout << "No valid path found via RRT Star" << endl;
         }
-
-        free(randConfig);  // Clean up the random config
+    } else {
+        cout << "Failed to find a path to the goal via RRT Star." << endl;
+        cout << "Attempting to plan using default planner..." << endl;
+        // planner(map, x_size, y_size, armstart_anglesV_rad, armgoal_anglesV_rad, numofDOFs, plan, planlength);
     }
 
-    if (goalReached) {
-		// Reconstruct the plan by tracing back from the goal
-		*planlength = 0;
-		RRTNode* currentNode = goalNode;
-		
-		// Step 1: Count the number of nodes in the path
-		while (currentNode != NULL) {
-			(*planlength)++;
-			currentNode = currentNode->parent;
-		}
-
-		// Step 2: Allocate memory for the plan
-		*plan = (double**) malloc((*planlength) * sizeof(double*));
-
-		// Step 3: Trace back from the goal and store nodes in a temporary array
-		double** tempPlan = (double**) malloc((*planlength) * sizeof(double*));
-		currentNode = goalNode;
-		int idx = 0;
-		while (currentNode != NULL) {
-			tempPlan[idx] = (double*) malloc(numofDOFs * sizeof(double));
-			for (int j = 0; j < numofDOFs; j++) {
-				tempPlan[idx][j] = currentNode->config[j];
-			}
-			currentNode = currentNode->parent;
-			idx++;
-		}
-
-		// Step 4: Copy the temporary array into the plan in reverse order
-		for (int i = 0; i < *planlength; i++) {
-			(*plan)[i] = tempPlan[*planlength - 1 - i];
-		}
-        cout << "RRT Star found a path to the goal with path length" << *planlength << endl;
-		// Free the temporary array
-		free(tempPlan);
-
-	} else {
-		printf("RRT-Star failed to find a path.\n");
-		*plan = NULL;
-		*planlength = 0;
-	}
 }
 
 //*******************************************************************************************************************//
@@ -857,127 +1068,6 @@ static void plannerRRTStar(
 //                                              PRM IMPLEMENTATION                                                   //
 //                                                                                                                   //
 //*******************************************************************************************************************//
-
-struct GraphNode {
-    double* q;   // Configuration (joint angles)
-    double cost;
-    vector<GraphNode*> neighbors; // Neighboring nodes in the graph
-    GraphNode(double* q, double cost = INFINITY) : q(q), cost(cost) {}
-};
-
-double gen_rand_num(double lower_bound, double upper_bound) {
-	std::random_device rd;
-	std::mt19937 gen(rd());
-	std::uniform_real_distribution<> dis(lower_bound, upper_bound);
-	return dis(gen);
-}
-
-double* gen_rand_config(int numofDOFs, double* map, int x_size, int y_size) {
-    double* q = new double[numofDOFs];
-
-    for (int i = 0; i < numofDOFs; i++) {
-        q[i] = gen_rand_num(0, 2*PI);
-    }
-
-	return q;
-}
-
-double configDistance(double* q1, double* q2, int numJoints) {
-	double dist = 0;
-	for (int i = 0; i < numJoints; i++) {
-        // double diff = fabs(q1[i] - q2[i]);
-		dist += pow(q1[i] - q2[i], 2);
-        // dist += fmin(diff, fabs(2*PI - diff));
-	}
-	return sqrt(dist);
-    // return dist;
-}
-
-bool IsValidInterplolation(double* q1, double* q2, int numJoints, double* map, int x_size, int y_size, double step) {
-    double dist = configDistance(q1, q2, numJoints);
-    double* q = new double[numJoints];
-    for (double t = 0; t < dist; t += step) {
-        for (int i = 0; i < numJoints; i++) {
-            q[i] = q1[i] + t/dist * (q2[i] - q1[i]);
-        }
-        if (!IsValidArmConfiguration(q, numJoints, map, x_size, y_size)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// Function to connect nearby nodes in the roadmap
-void connectGraphNodes(GraphNode* node, vector<GraphNode*>& G, int numJoints, double* map, int x_size, int y_size, double connection_radius, double step) {
-	// Iterate through all nodes in the roadmap
-	for (GraphNode* neighbor : G) {
-		// Skip the same node
-		// Check if the distance between the nodes is less than the connection radius
-		if (node != neighbor && configDistance(node->q, neighbor->q, numJoints) < connection_radius) {
-            if (IsValidInterplolation(node->q, neighbor->q, numJoints, map, x_size, y_size, step)) {
-                node->neighbors.push_back(neighbor);
-                neighbor->neighbors.push_back(node);
-            }
-		}
-	}
-}
-
-vector<GraphNode*> graphSearch(GraphNode* startNode, GraphNode* goalNode, int numofDOFs, const vector<GraphNode*>& roadmap) {
-    std::unordered_map<GraphNode*, double> dist;
-    std::unordered_map<GraphNode*, GraphNode*> prev;
-    std::priority_queue<pair<double, GraphNode*>, vector<pair<double, GraphNode*>>, std::greater<>> pq;
-
-    for (auto& node : roadmap) {
-        dist[node] = std::numeric_limits<double>::infinity();
-		prev[node] = nullptr;  // Initialize previous nodes to null
-    }
-    dist[startNode] = 0;
-    pq.push({0, startNode});
-
-    while (!pq.empty()) {
-        GraphNode* current = pq.top().second;
-        pq.pop();
-
-		// Debug: Output current node
-        // cout << "Exploring node with config: ";
-        // for (int i = 0; i < numofDOFs; i++) {
-        //     cout << current->q[i] << " ";
-        // }
-        // cout << endl;
-
-        if (current == goalNode) {
-            // Goal reached, backtrack to construct the path
-            vector<GraphNode*> path;
-            for (GraphNode* node = goalNode; node != nullptr; node = prev[node]) {
-				if (node == nullptr) {
-					cout << "Error: node is null during path construction." << endl;
-					break;
-				}
-                path.push_back(node);
-            }
-            std::reverse(path.begin(), path.end());
-            return path;
-        }
-
-        // Explore neighbors
-        for (GraphNode* neighbor : current->neighbors) {
-            double alt = dist[current] + configDistance(current->q, neighbor->q, numofDOFs);
-            if (alt < dist[neighbor]) {
-                dist[neighbor] = alt;
-                prev[neighbor] = current;
-                pq.push({alt, neighbor});
-
-				// Debug: Output updated neighbor
-                // cout << "Updating neighbor: ";
-                // for (int i = 0; i < numofDOFs; i++) {
-                //     cout << neighbor->q[i] << " ";
-                // }
-                // cout << " with dist: " << alt << endl;
-            }
-        }
-    }
-    return {}; // Return empty path if no path found
-}
 
 static void plannerPRM(
     double *map,
@@ -1050,6 +1140,34 @@ static void plannerPRM(
     }
 }
 
+// Function to save all start and goal pairs to a single file
+void saveAllStartGoalPairsToFile(const std::vector<double*>& startPositions, const std::vector<double*>& goalPositions, int numOfDOFs, const std::string& filename) {
+    std::ofstream file(filename);
+    
+    if (!file.is_open()) {
+        std::cerr << "Error opening file: " << filename << std::endl;
+        return;
+    }
+
+    for (int i = 0; i < startPositions.size(); i++) {
+        file << "Start Configuration " << (i + 1) << ":\n";
+        for (int j = 0; j < numOfDOFs; j++) {
+            file << startPositions[i][j];
+            if (j < numOfDOFs - 1) file << ",";
+        }
+        file << "\n";
+
+        file << "Goal Configuration " << (i + 1) << ":\n";
+        for (int j = 0; j < numOfDOFs; j++) {
+            file << goalPositions[i][j];
+            if (j < numOfDOFs - 1) file << ",";
+        }
+        file << "\n\n";  // Separate pairs by an extra newline
+    }
+
+    file.close();
+    std::cout << "All start-goal pairs saved to " << filename << std::endl;
+}
 //*******************************************************************************************************************//
 //                                                                                                                   //
 //                                                MAIN FUNCTION                                                      //
@@ -1092,6 +1210,27 @@ int main(int argc, char** argv) {
 	///////////////////////////////////////
 	//// Feel free to modify anything below. Be careful modifying anything above.
 
+
+    // Generate 20 random start and goal positions
+    // vector<double*> startPositions;
+    // vector<double*> goalPositions;
+    // int i =0 ;
+    // while(i<20){
+    //     double* start = gen_rand_config(numOfDOFs, map, x_size, y_size);
+    //     double* goal = gen_rand_config(numOfDOFs, map, x_size, y_size);
+    //     if(IsValidArmConfiguration(start, numOfDOFs, map, x_size, y_size) && IsValidArmConfiguration(goal, numOfDOFs, map, x_size, y_size)){
+    //         startPositions.push_back(start);
+    //         goalPositions.push_back(goal);
+    //         i++;
+    //     }
+    // }
+
+    // string startGoalFile = string(OUTPUT_DIR) + "/start_goal_pairs.txt";
+    // saveAllStartGoalPairsToFile(startPositions, goalPositions, numOfDOFs, startGoalFile);
+
+    // Start timing for a single run
+    auto start = std::chrono::high_resolution_clock::now();
+
 	double** plan = NULL;
 	int planlength = 0;
 
@@ -1116,6 +1255,12 @@ int main(int argc, char** argv) {
     {
         planner(map, x_size, y_size, startPos, goalPos, numOfDOFs, &plan, &planlength);
     }
+
+    // End timing and calculate the duration
+    auto end = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double> duration = end - start;
+    std::cout << "Execution time for the run: " << duration.count() << " seconds" << std::endl;
+
 
 	//// Feel free to modify anything above.
 	//// If you modify something below, please change it back afterwards as my 
