@@ -763,10 +763,12 @@ struct State {
     float f;
     float g;
     float h;
+    State* parent;
 
-    State(const unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator>& conditions, float f, float g, float h)
+    State(State *parent, const unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator>& conditions, float f, float g, float h)
     {
-        this->conditions = conditions;
+        this->parent = parent;
+        this->conditions = conditions;  
         this->f = f;
         this->g = g;
         this->h = h;
@@ -787,7 +789,7 @@ list<GroundedAction> planner(Env* env)
     // actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
 
     // Create a state
-    State startState(env->get_initial_conditions(), 0, 0, 0);
+    State startState(nullptr, env->get_initial_conditions(), 0, 0, 0);
 
     // Create a priority queue
     priority_queue<State, vector<State>, function<bool(State, State)>> open([](State a, State b) { return a.f > b.f; });
