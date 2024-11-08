@@ -9,7 +9,8 @@
 #include <algorithm>
 #include <stdexcept>
 #include <queue>
-
+#include <unordered_set>
+#include <string>
 
 #define SYMBOLS 0
 #define INITIAL 1
@@ -28,6 +29,8 @@ class Action;
 class Env;
 
 using namespace std;
+using std::unordered_set;
+using std::vector;
 
 bool print_status = true;
 
@@ -755,6 +758,21 @@ Env* create_env(char* filename)
     return env;
 }
 
+struct State {
+    unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator> conditions;
+    float f;
+    float g;
+    float h;
+
+    State(const unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator>& conditions, float f, float g, float h)
+    {
+        this->conditions = conditions;
+        this->f = f;
+        this->g = g;
+        this->h = h;
+    }
+};
+
 list<GroundedAction> planner(Env* env)
 {
     //////////////////////////////////////////
@@ -767,6 +785,13 @@ list<GroundedAction> planner(Env* env)
     // actions.push_back(GroundedAction("MoveToTable", { "A", "B" }));
     // actions.push_back(GroundedAction("Move", { "C", "Table", "A" }));
     // actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
+
+    // Create a state
+    State state(env->get_initial_conditions(), 0, 0, 0);
+
+    // Create a priority queue
+    priority_queue<State, vector<State>, function<bool(State, State)>> open(
+        [](State a, State b) { return a.f > b.f; });
 
     return actions;
 }
