@@ -790,8 +790,9 @@ list<GroundedAction> planner(Env* env)
     State state(env->get_initial_conditions(), 0, 0, 0);
 
     // Create a priority queue
-    priority_queue<State, vector<State>, function<bool(State, State)>> open(
-        [](State a, State b) { return a.f > b.f; });
+    priority_queue<State, vector<State>, function<bool(State, State)>> open([](State a, State b) { return a.f > b.f; });
+
+    
 
     return actions;
 }
