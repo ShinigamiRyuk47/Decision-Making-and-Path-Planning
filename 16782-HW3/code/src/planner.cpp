@@ -806,8 +806,16 @@ list<GroundedAction> planner(Env* env)
 
         if (current->conditions == env->get_goal_conditions()){
             cout << "GOAL REACHED" << endl;
-            
+            for (shared_ptr<State> state = current; state != nullptr; state = state->parent){
+                
+            }
             return actions;
+        }
+
+        closed.insert(current);
+
+        for (const Action& action : env->get_actions()){
+            
         }
     }
 
