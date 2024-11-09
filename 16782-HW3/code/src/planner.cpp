@@ -810,9 +810,6 @@ list<GroundedAction> planner(Env* env)
 
     // Blocks World example (TODO: CHANGE THIS)
     list<GroundedAction> actions;
-    // actions.push_back(GroundedAction("MoveToTable", { "A", "B" }));
-    // actions.push_back(GroundedAction("Move", { "C", "Table", "A" }));
-    // actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
 
     // Create a state
     auto startState = make_shared<Node>(nullptr, env->get_initial_conditions(), 0);
@@ -837,6 +834,7 @@ list<GroundedAction> planner(Env* env)
     while(!open.empty()){
         shared_ptr<Node> current = open.top();
         open.pop();
+        cout << "Current state: " << current->conditions.size() << endl;
 
         if (current->conditions == env->get_goal_conditions()){
             cout << "GOAL REACHED" << endl;
@@ -860,6 +858,10 @@ list<GroundedAction> planner(Env* env)
 
         closed.insert(current);
     }
+
+    actions.push_back(GroundedAction("MoveToTable", { "A", "B" }));
+    actions.push_back(GroundedAction("Move", { "C", "Table", "A" }));
+    actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
 
     return actions;
 }
