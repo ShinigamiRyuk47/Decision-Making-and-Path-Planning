@@ -803,6 +803,12 @@ list<GroundedAction> planner(Env* env)
     while(!open.empty()){
         shared_ptr<State> current = open.top();
         open.pop();
+
+        if (current->conditions == env->get_goal_conditions()){
+            cout << "GOAL REACHED" << endl;
+            
+            return actions;
+        }
     }
 
     return actions;
