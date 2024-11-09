@@ -801,7 +801,7 @@ list<GroundedAction> planner(Env* env)
     unordered_set<shared_ptr<State>> closed;
     
     while(!open.empty()){
-        State current = open.top();
+        shared_ptr<State> current = open.top();
         open.pop();
     }
 
