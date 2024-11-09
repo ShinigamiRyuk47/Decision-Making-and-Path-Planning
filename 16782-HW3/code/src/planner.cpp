@@ -825,6 +825,11 @@ list<GroundedAction> planner(Env* env)
     // Create a priority queue
     priority_queue<shared_ptr<Node>, vector<shared_ptr<Node>>, function<bool(shared_ptr<Node>, shared_ptr<Node>)>> open([](shared_ptr<Node> a, shared_ptr<Node> b) { return a->cost > b->cost; });
     open.push(startState);
+    if (open.empty()) {
+        throw runtime_error("Failed to create open list.");
+    } else {
+        cout << "Open list created and start condition added" << endl;
+    }
 
     // Create a closed list
     unordered_set<shared_ptr<Node>> closed;
