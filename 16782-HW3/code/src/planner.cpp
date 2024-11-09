@@ -852,6 +852,7 @@ list<GroundedAction> planner(Env* env)
                     auto newCost = current->cost + 1;
                     auto newNode = make_shared<Node>(current, newConditions, newCost);
                     open.push(newNode);
+                    cout << "New state added" << endl;
                 }
             }
         }
