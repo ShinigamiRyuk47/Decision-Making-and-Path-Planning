@@ -11,6 +11,7 @@
 #include <queue>
 #include <unordered_set>
 #include <string>
+#include <memory> // For smart pointers
 
 #define SYMBOLS 0
 #define INITIAL 1
@@ -31,6 +32,7 @@ class Env;
 using namespace std;
 using std::unordered_set;
 using std::vector;
+using std::shared_ptr;
 
 bool print_status = true;
 
@@ -763,9 +765,9 @@ struct State {
     float f;
     float g;
     float h;
-    State* parent;
+    shared_ptr<State> parent;
 
-    State(State *parent, const unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator>& conditions, float f, float g, float h)
+    State(shared_ptr<State> parent, const unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator>& conditions, float f, float g, float h)
     {
         this->parent = parent;
         this->conditions = conditions;  
@@ -773,7 +775,7 @@ struct State {
         this->g = g;
         this->h = h;
     }
-};
+};;
 
 list<GroundedAction> planner(Env* env)
 {
@@ -789,15 +791,19 @@ list<GroundedAction> planner(Env* env)
     // actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
 
     // Create a state
-    State startState(nullptr, env->get_initial_conditions(), 0, 0, 0);
+    auto startState = make_shared<State>(nullptr, env->get_initial_conditions(), 0, 0, 0);
 
     // Create a priority queue
-    priority_queue<State, vector<State>, function<bool(State, State)>> open([](State a, State b) { return a.f > b.f; });
-
+    priority_queue<shared_ptr<State>, vector<shared_ptr<State>>, function<bool(shared_ptr<State>, shared_ptr<State>)>> open([](shared_ptr<State> a, shared_ptr<State> b) { return a->f > b->f; });
     open.push(startState);
 
     // Create a closed list
+    unordered_set<shared_ptr<State>> closed;
     
+    while(!open.empty()){
+        State current = open.top();
+        open.pop();
+    }
 
     return actions;
 }
