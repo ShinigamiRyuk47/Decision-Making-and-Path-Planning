@@ -760,22 +760,47 @@ Env* create_env(char* filename)
     return env;
 }
 
-struct State {
-    unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator> conditions;
-    float f;
-    float g;
-    float h;
-    shared_ptr<State> parent;
+typedef unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator> SetofCond;
 
-    State(shared_ptr<State> parent, const unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator>& conditions, float f, float g, float h)
+struct Node {
+    SetofCond conditions;
+    double cost;
+    shared_ptr<Node> parent;
+
+    Node(shared_ptr<Node> parent, const SetofCond& conditions, double cost)
     {
         this->parent = parent;
         this->conditions = conditions;  
-        this->f = f;
-        this->g = g;
-        this->h = h;
+        this->cost = cost;
     }
-};;
+};
+
+bool ArePrecondSastified(const Action& action, const SetofCond& conditions)
+{
+    for (const Condition& precond : action.get_preconditions())
+    {
+        if (conditions.find(GroundedCondition(precond.get_predicate(), precond.get_args())) == conditions.end())
+            return false;
+    }
+    return true;
+}
+
+SetofCond applyEffect(const Action& action, const SetofCond& conditions)
+{
+    SetofCond newConditions = conditions;
+    for (const Condition& effect : action.get_effects())
+    {
+        if (effect.get_truth())
+        {
+            newConditions.insert(GroundedCondition(effect.get_predicate(), effect.get_args()));
+        }
+        else
+        {
+            newConditions.erase(GroundedCondition(effect.get_predicate(), effect.get_args()));
+        }
+    }
+    return newConditions;
+}
 
 list<GroundedAction> planner(Env* env)
 {
@@ -784,39 +809,51 @@ list<GroundedAction> planner(Env* env)
     //////////////////////////////////////////
 
     // Blocks World example (TODO: CHANGE THIS)
-    cout << endl << "CREATING DEFAULT PLAN" << endl;
     list<GroundedAction> actions;
     // actions.push_back(GroundedAction("MoveToTable", { "A", "B" }));
     // actions.push_back(GroundedAction("Move", { "C", "Table", "A" }));
     // actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
 
     // Create a state
-    auto startState = make_shared<State>(nullptr, env->get_initial_conditions(), 0, 0, 0);
+    auto startState = make_shared<Node>(nullptr, env->get_initial_conditions(), 0);
+    if (!startState) {
+        throw runtime_error("Failed to create start state.");
+    } else {
+        cout << "Initial state added" << endl;
+    }
 
     // Create a priority queue
-    priority_queue<shared_ptr<State>, vector<shared_ptr<State>>, function<bool(shared_ptr<State>, shared_ptr<State>)>> open([](shared_ptr<State> a, shared_ptr<State> b) { return a->f > b->f; });
+    priority_queue<shared_ptr<Node>, vector<shared_ptr<Node>>, function<bool(shared_ptr<Node>, shared_ptr<Node>)>> open([](shared_ptr<Node> a, shared_ptr<Node> b) { return a->cost > b->cost; });
     open.push(startState);
 
     // Create a closed list
-    unordered_set<shared_ptr<State>> closed;
+    unordered_set<shared_ptr<Node>> closed;
     
     while(!open.empty()){
-        shared_ptr<State> current = open.top();
+        shared_ptr<Node> current = open.top();
         open.pop();
 
         if (current->conditions == env->get_goal_conditions()){
             cout << "GOAL REACHED" << endl;
-            for (shared_ptr<State> state = current; state != nullptr; state = state->parent){
+            // for (shared_ptr<Node> state = current; state != nullptr; state = state->parent){
                 
-            }
+            // }
             return actions;
         }
 
-        closed.insert(current);
-
         for (const Action& action : env->get_actions()){
-            
+            if (ArePrecondSastified(action, current->conditions)){
+                auto newConditions = applyEffect(action, current->conditions);
+
+                if (closed.find(make_shared<Node>(nullptr, newConditions, 0)) == closed.end()){
+                    auto newCost = current->cost + 1;
+                    auto newNode = make_shared<Node>(current, newConditions, newCost);
+                    open.push(newNode);
+                }
+            }
         }
+
+        closed.insert(current);
     }
 
     return actions;
