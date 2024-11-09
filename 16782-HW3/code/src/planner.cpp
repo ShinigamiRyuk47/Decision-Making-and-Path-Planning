@@ -766,13 +766,10 @@ struct Node {
     SetofCond conditions;
     double cost;
     shared_ptr<Node> parent;
+    Action action; 
 
-    Node(shared_ptr<Node> parent, const SetofCond& conditions, double cost)
-    {
-        this->parent = parent;
-        this->conditions = conditions;  
-        this->cost = cost;
-    }
+    Node(shared_ptr<Node> parent, const SetofCond& conditions, double cost, const Action& action)
+        : parent(parent), conditions(conditions), cost(cost), action(action) {}
 };
 
 bool ArePrecondSastified(const Action& action, const SetofCond& conditions)
@@ -802,6 +799,44 @@ SetofCond applyEffect(const Action& action, const SetofCond& conditions)
     return newConditions;
 }
 
+// Function to generate all combinations of symbols
+void generateCombinations(const vector<string>& symbols, int r, vector<vector<string>>& combinations, vector<string>& combination, int start) {
+    if (combination.size() == r) {
+        combinations.push_back(combination);
+        return;
+    }
+
+    for (int i = start; i < symbols.size(); ++i) {
+        combination.push_back(symbols[i]);
+        generateCombinations(symbols, r, combinations, combination, i + 1);
+        combination.pop_back();
+    }
+}
+
+// Function to generate all permutations of a combination
+void generatePermutations(const vector<string>& combination, vector<vector<string>>& permutations) {
+    vector<string> perm = combination;
+    sort(perm.begin(), perm.end());
+    do {
+        permutations.push_back(perm);
+    } while (next_permutation(perm.begin(), perm.end()));
+}
+
+// Function to generate all permutations and combinations of symbols based on the number of action arguments
+vector<vector<string>> generatePNC(const vector<string>& symbols, int numArgs) {
+    vector<vector<string>> combinations;
+    vector<string> combination;
+    generateCombinations(symbols, numArgs, combinations, combination, 0);
+
+    vector<vector<string>> permutations;
+    for (const auto& comb : combinations) {
+        generatePermutations(comb, permutations);
+    }
+
+    return permutations;
+}
+
+
 list<GroundedAction> planner(Env* env)
 {
     //////////////////////////////////////////
@@ -812,7 +847,7 @@ list<GroundedAction> planner(Env* env)
     list<GroundedAction> actions;
 
     // Create a state
-    auto startState = make_shared<Node>(nullptr, env->get_initial_conditions(), 0);
+    auto startState = make_shared<Node>(nullptr, env->get_initial_conditions(), 0, Action("", {}, {}, {}));
     if (!startState) {
         throw runtime_error("Failed to create start state.");
     } else {
@@ -830,6 +865,10 @@ list<GroundedAction> planner(Env* env)
 
     // Create a closed list
     unordered_set<shared_ptr<Node>> closed;
+
+    vector<string> symbols(env->get_symbols().begin(), env->get_symbols().end());
+    // Sort symbols to ensure we start with the lexicographically smallest permutation
+    sort(symbols.begin(), symbols.end()); 
     
     while(!open.empty()){
         shared_ptr<Node> current = open.top();
@@ -845,8 +884,14 @@ list<GroundedAction> planner(Env* env)
         }
 
         for (const Action& action : env->get_actions()){
+            cout << "Action: " << action.get_name() << endl;
+
+            const auto& permutations = generatePNC(symbols, action.get_args().size());
+
             if (ArePrecondSastified(action, current->conditions)){
+                cout << "Preconditions satisfied" << endl;
                 auto newConditions = applyEffect(action, current->conditions);
+                cout << "Effects applied" << endl;
 
                 if (closed.find(make_shared<Node>(nullptr, newConditions, 0)) == closed.end()){
                     auto newCost = current->cost + 1;
