@@ -901,7 +901,7 @@ list<GroundedAction> planner(Env* env)
 
                 if (ArePrecondSastified(act, current->conditions)){
                     cout << "Preconditions satisfied" << endl;
-                    auto newConditions = applyEffect(action, current->conditions);
+                    auto newConditions = applyEffect(act, current->conditions);
                     cout << "Effects applied" << endl;
 
                     if (closed.find(make_shared<Node>(nullptr, newConditions, 0)) == closed.end()){
