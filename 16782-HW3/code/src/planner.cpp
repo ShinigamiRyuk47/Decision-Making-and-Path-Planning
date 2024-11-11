@@ -876,6 +876,7 @@ list<GroundedAction> planner(Env* env)
     sort(symbols.begin(), symbols.end()); 
     
     while(!open.empty()){
+
         shared_ptr<Node> current = open.top();
         open.pop();
         cout << "Current state: " << current->conditions.size() << endl;
@@ -901,12 +902,13 @@ list<GroundedAction> planner(Env* env)
 
                 if (ArePrecondSastified(act, current->conditions)){
                     cout << "Preconditions satisfied" << endl;
+
                     auto newConditions = applyEffect(act, current->conditions);
                     cout << "Effects applied" << endl;
 
-                    if (closed.find(make_shared<Node>(nullptr, newConditions, 0)) == closed.end()){
+                    if (closed.find(make_shared<Node>(nullptr, newConditions, 0, act)) == closed.end()){
                         auto newCost = current->cost + 1;
-                        auto newNode = make_shared<Node>(current, newConditions, newCost);
+                        auto newNode = make_shared<Node>(current, newConditions, newCost, act);
                         open.push(newNode);
                         cout << "New state added" << endl;
                     }
@@ -918,6 +920,7 @@ list<GroundedAction> planner(Env* env)
         closed.insert(current);
     }
 
+    cout << "Returning list of actions" << endl;
     actions.push_back(GroundedAction("MoveToTable", { "A", "B" }));
     actions.push_back(GroundedAction("Move", { "C", "Table", "A" }));
     actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
