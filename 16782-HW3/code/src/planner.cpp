@@ -900,17 +900,17 @@ list<GroundedAction> planner(Env* env)
                 act.set_args(perm_list);
 
                 if (ArePrecondSastified(act, current->conditions)){
-                cout << "Preconditions satisfied" << endl;
-                auto newConditions = applyEffect(action, current->conditions);
-                cout << "Effects applied" << endl;
+                    cout << "Preconditions satisfied" << endl;
+                    auto newConditions = applyEffect(action, current->conditions);
+                    cout << "Effects applied" << endl;
 
-                if (closed.find(make_shared<Node>(nullptr, newConditions, 0)) == closed.end()){
-                    auto newCost = current->cost + 1;
-                    auto newNode = make_shared<Node>(current, newConditions, newCost);
-                    open.push(newNode);
-                    cout << "New state added" << endl;
+                    if (closed.find(make_shared<Node>(nullptr, newConditions, 0)) == closed.end()){
+                        auto newCost = current->cost + 1;
+                        auto newNode = make_shared<Node>(current, newConditions, newCost);
+                        open.push(newNode);
+                        cout << "New state added" << endl;
+                    }
                 }
-            }
 
             }
         }
