@@ -772,7 +772,7 @@ struct Node {
         : parent(parent), conditions(conditions), cost(cost), action(action) {}
 };
 
-bool ArePrecondSastified(const Action& action, const SetofCond& conditions)
+bool ArePrecondSastified(const Action& action, const SetofCond& conditions, const vector<vector<string>>& permutations)
 {
     for (const Condition& precond : action.get_preconditions())
     {
@@ -888,7 +888,7 @@ list<GroundedAction> planner(Env* env)
 
             const auto& permutations = generatePNC(symbols, action.get_args().size());
 
-            if (ArePrecondSastified(action, current->conditions)){
+            if (ArePrecondSastified(action, current->conditionsl, permutations){
                 cout << "Preconditions satisfied" << endl;
                 auto newConditions = applyEffect(action, current->conditions);
                 cout << "Effects applied" << endl;
