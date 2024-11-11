@@ -819,8 +819,9 @@ bool ArePrecondSastified(const Action& action, const SetofCond& conditions)
 {
     for (const Condition& precond : action.get_preconditions())
     {
-        if (conditions.find(GroundedCondition(precond.get_predicate(), precond.get_args())) == conditions.end())
+        if (conditions.find(GroundedCondition(precond.get_predicate(), precond.get_args())) == conditions.end()){
             return false;
+        }
     }
     return true;
 }
@@ -899,7 +900,12 @@ list<GroundedAction> planner(Env* env)
                 Action act = action;
                 list<string> perm_list(perm.begin(), perm.end());
                 act.set_args(perm_list);
-                cout << "Permutation: " << perm_list << endl;
+                // cout << "Permutation: ";
+                // for (const auto& item : perm_list) {
+                //     cout << item << " ";
+                // }
+                // cout << endl;
+                cout << "Inside PNC loop" << endl;
 
                 if (ArePrecondSastified(act, current->conditions)){
                     cout << "Preconditions satisfied" << endl;
