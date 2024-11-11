@@ -899,6 +899,7 @@ list<GroundedAction> planner(Env* env)
                 Action act = action;
                 list<string> perm_list(perm.begin(), perm.end());
                 act.set_args(perm_list);
+                cout << "Permutation: " << perm_list << endl;
 
                 if (ArePrecondSastified(act, current->conditions)){
                     cout << "Preconditions satisfied" << endl;
