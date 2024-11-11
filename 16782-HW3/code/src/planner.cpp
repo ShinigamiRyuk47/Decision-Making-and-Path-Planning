@@ -930,7 +930,7 @@ list<GroundedAction> planner(Env* env)
                 // cout << endl;
                 cout << "Inside PNC loop" << endl;
 
-                if (ArePrecondSastified(act, current->conditions)){
+                if (ArePrecondSatisfied(act, current->conditions)){
                     cout << "Preconditions satisfied" << endl;
 
                     auto newConditions = applyEffect(act, current->conditions);
