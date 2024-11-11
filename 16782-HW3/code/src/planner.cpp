@@ -815,11 +815,34 @@ vector<vector<string>> generatePNC(const vector<string>& symbols, int numArgs) {
     return permutations;
 }
 
-bool ArePrecondSastified(const Action& action, const SetofCond& conditions)
+bool ArePrecondSatisfied(const Action& action, const SetofCond& conditions)
 {
     for (const Condition& precond : action.get_preconditions())
     {
-        if (conditions.find(GroundedCondition(precond.get_predicate(), precond.get_args())) == conditions.end()){
+        // Create a GroundedCondition with the same predicate and truth value, but with grounded arguments
+        list<string> groundedArgs;
+        for (const string& arg : precond.get_args())
+        {
+            // Replace the argument with the corresponding grounded argument
+            auto it = find(action.get_args().begin(), action.get_args().end(), arg);
+            if (it != action.get_args().end())
+            {
+                int index = distance(action.get_args().begin(), it);
+                auto it = action.get_args().begin();
+                advance(it, index);
+                groundedArgs.push_back(*it);
+            }
+            else
+            {
+                groundedArgs.push_back(arg);
+            }
+        }
+
+        GroundedCondition groundedPrecond(precond.get_predicate(), groundedArgs, precond.get_truth());
+
+        // Check if the grounded precondition is in the current conditions
+        if (conditions.find(groundedPrecond) == conditions.end())
+        {
             return false;
         }
     }
