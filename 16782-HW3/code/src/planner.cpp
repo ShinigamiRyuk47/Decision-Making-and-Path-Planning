@@ -923,11 +923,7 @@ list<GroundedAction> planner(Env* env)
                 Action act = action;
                 list<string> perm_list(perm.begin(), perm.end());
                 act.set_args(perm_list);
-                // cout << "Permutation: ";
-                // for (const auto& item : perm_list) {
-                //     cout << item << " ";
-                // }
-                // cout << endl;
+
                 cout << "Inside PNC loop" << endl;
 
                 if (ArePrecondSatisfied(act, current->conditions)){
