@@ -257,6 +257,12 @@ public:
             this->effects.insert(pc);
         }
     }
+
+    // Method to set or update the arguments
+    void set_args(const list<string>& new_args) {
+        args = new_args;
+    }
+
     string get_name() const
     {
         return this->name;
@@ -772,33 +778,6 @@ struct Node {
         : parent(parent), conditions(conditions), cost(cost), action(action) {}
 };
 
-bool ArePrecondSastified(const Action& action, const SetofCond& conditions, const vector<vector<string>>& permutations)
-{
-    for (const Condition& precond : action.get_preconditions())
-    {
-        if (conditions.find(GroundedCondition(precond.get_predicate(), precond.get_args())) == conditions.end())
-            return false;
-    }
-    return true;
-}
-
-SetofCond applyEffect(const Action& action, const SetofCond& conditions)
-{
-    SetofCond newConditions = conditions;
-    for (const Condition& effect : action.get_effects())
-    {
-        if (effect.get_truth())
-        {
-            newConditions.insert(GroundedCondition(effect.get_predicate(), effect.get_args()));
-        }
-        else
-        {
-            newConditions.erase(GroundedCondition(effect.get_predicate(), effect.get_args()));
-        }
-    }
-    return newConditions;
-}
-
 // Function to generate all combinations of symbols
 void generateCombinations(const vector<string>& symbols, int r, vector<vector<string>>& combinations, vector<string>& combination, int start) {
     if (combination.size() == r) {
@@ -836,6 +815,32 @@ vector<vector<string>> generatePNC(const vector<string>& symbols, int numArgs) {
     return permutations;
 }
 
+bool ArePrecondSastified(const Action& action, const SetofCond& conditions)
+{
+    for (const Condition& precond : action.get_preconditions())
+    {
+        if (conditions.find(GroundedCondition(precond.get_predicate(), precond.get_args())) == conditions.end())
+            return false;
+    }
+    return true;
+}
+
+SetofCond applyEffect(const Action& action, const SetofCond& conditions)
+{
+    SetofCond newConditions = conditions;
+    for (const Condition& effect : action.get_effects())
+    {
+        if (effect.get_truth())
+        {
+            newConditions.insert(GroundedCondition(effect.get_predicate(), effect.get_args()));
+        }
+        else
+        {
+            newConditions.erase(GroundedCondition(effect.get_predicate(), effect.get_args()));
+        }
+    }
+    return newConditions;
+}
 
 list<GroundedAction> planner(Env* env)
 {
@@ -888,7 +893,13 @@ list<GroundedAction> planner(Env* env)
 
             const auto& permutations = generatePNC(symbols, action.get_args().size());
 
-            if (ArePrecondSastified(action, current->conditionsl, permutations){
+            for (const auto& perm : permutations){
+                
+                Action act = action;
+                list<string> perm_list(perm.begin(), perm.end());
+                act.set_args(perm_list);
+
+                if (ArePrecondSastified(act, current->conditions)){
                 cout << "Preconditions satisfied" << endl;
                 auto newConditions = applyEffect(action, current->conditions);
                 cout << "Effects applied" << endl;
@@ -899,6 +910,8 @@ list<GroundedAction> planner(Env* env)
                     open.push(newNode);
                     cout << "New state added" << endl;
                 }
+            }
+
             }
         }
 
