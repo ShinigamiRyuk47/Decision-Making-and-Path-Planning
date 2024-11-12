@@ -177,6 +177,11 @@ public:
         return this->truth;
     }
 
+    //Setter for args
+    void set_args(const list<string>& new_args) {
+        args = new_args;
+    }
+
     friend ostream& operator<<(ostream& os, const Condition& cond)
     {
         os << cond.toString() << " ";
@@ -269,6 +274,16 @@ public:
     // Method to set or update the arguments
     void set_args(const list<string>& new_args) {
         args = new_args;
+    }
+
+    // Method to set or update the preconditions
+    void set_preconditions(const unordered_set<Condition, ConditionHasher, ConditionComparator>& new_preconditions) {
+        preconditions = new_preconditions;
+    }
+
+    // Method to set or update the effects
+    void set_effects(const unordered_set<Condition, ConditionHasher, ConditionComparator>& new_effects) {
+        effects = new_effects;
     }
 
     string get_name() const
@@ -823,10 +838,14 @@ vector<vector<string>> generatePNC(const vector<string>& symbols, int numArgs) {
     return permutations;
 }
 
-bool ArePrecondSatisfied(const Action& action, const SetofCond& conditions)
+bool ArePrecondSatisfied(const Action& action, const SetofCond& conditions, const list<string>& args)
 {
-    for (const Condition& precond : action.get_preconditions())
+    Action act = action;
+    act.set_args(args);
+
+    for (Condition precond : act.get_preconditions())
     {
+        precond.set_args(args);
         GroundedCondition pregc = GroundedCondition(precond.get_predicate(), precond.get_args(), precond.get_truth());
         pregc.printArgValues();
         
@@ -860,6 +879,15 @@ void printActionArgs(const Action& action) {
     cout << "Arguments: ";
     for (const string& arg : args) {
         cout << arg << " ";
+    }
+    cout << endl;
+}
+
+void printPreconditions(const Action& action) {
+    const auto& preconditions = action.get_preconditions();
+    cout << "Preconditions: ";
+    for (const auto& precond : preconditions) {
+        cout << precond << " ";
     }
     cout << endl;
 }
@@ -918,14 +946,15 @@ list<GroundedAction> planner(Env* env)
 
             for (const auto& perm : permutations){
                 
-                Action act = action;
+                // Action act = action;
                 list<string> perm_list(perm.begin(), perm.end());
-                act.set_args(perm_list);
-                printActionArgs(act);
+                // act.set_args(perm_list);
+                // printActionArgs(act);
+                // printPreconditions(act);
 
                 cout << "Inside PNC loop" << endl;
 
-                if (ArePrecondSatisfied(act, current->conditions)){
+                if (ArePrecondSatisfied(action, current->conditions, perm_list)){
                     cout << "Preconditions satisfied" << endl;
 
                     auto newConditions = applyEffect(act, current->conditions);
