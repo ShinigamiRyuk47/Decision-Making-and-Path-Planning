@@ -177,9 +177,19 @@ public:
         return this->truth;
     }
 
-    //Setter for args
+    // Method to set or update the arguments
     void set_args(const list<string>& new_args) {
-        args = new_args;
+        if (new_args.size() != this->args.size())
+            throw runtime_error("Number of arguments do not match!");
+
+        auto it_new = new_args.begin();
+        auto it_old = this->args.begin();
+        while (it_new != new_args.end() && it_old != this->args.end()) {
+            *it_old = *it_new;
+            ++it_new;
+            ++it_old;
+        }
+        cout << "Condition arguments updated!" << endl;
     }
 
     friend ostream& operator<<(ostream& os, const Condition& cond)
@@ -272,7 +282,7 @@ public:
     }
 
     // Method to set or update the arguments
-    void set_args(const list<string>& new_args) {
+    void update_args(const list<string>& new_args) {
         if (new_args.size() != this->args.size())
             throw runtime_error("Number of arguments do not match!");
         else{
@@ -287,14 +297,48 @@ public:
         }
     }
 
-    // Method to set or update the preconditions
-    void set_preconditions(const unordered_set<Condition, ConditionHasher, ConditionComparator>& new_preconditions) {
-        preconditions = new_preconditions;
+    // Method to set or update the arguments for preconditions
+    void update_preconditions_args(const list<string>& new_args) {
+        for (auto& precond : preconditions) {
+            list<string> precond_args = precond.get_args();
+            if (new_args.size() != precond_args.size())
+                throw runtime_error("Number of arguments do not match for precondition!");
+
+            auto it_new = new_args.begin();
+            auto it_old = precond_args.begin();
+            while (it_new != new_args.end() && it_old != precond_args.end()) {
+                *it_old = *it_new;
+                ++it_new;
+                ++it_old;
+            }
+            Condition updated_precond = precond;
+            updated_precond.set_args(precond_args);
+            preconditions.erase(precond);
+            preconditions.insert(updated_precond);
+        }
+        cout << "Preconditions arguments updated!" << endl;
     }
 
-    // Method to set or update the effects
-    void set_effects(const unordered_set<Condition, ConditionHasher, ConditionComparator>& new_effects) {
-        effects = new_effects;
+    // Method to set or update the arguments for effects
+    void update_effects_args(const list<string>& new_args) {
+        for (auto& effect : effects) {
+            list<string> effect_args = effect.get_args();
+            if (new_args.size() != effect_args.size())
+                throw runtime_error("Number of arguments do not match for effect!");
+
+            auto it_new = new_args.begin();
+            auto it_old = effect_args.begin();
+            while (it_new != new_args.end() && it_old != effect_args.end()) {
+                *it_old = *it_new;
+                ++it_new;
+                ++it_old;
+            }
+            Condition updated_effect = effect;
+            updated_effect.set_args(effect_args);
+            effects.erase(effect);
+            effects.insert(updated_effect);
+        }
+        cout << "Effects arguments updated!" << endl;
     }
 
     string get_name() const
@@ -881,25 +925,9 @@ Action updateActionWithSymbols(const Action& action, const list<string>& perm_li
     Action updated_action = action;
 
     // Update the arguments
-    updated_action.set_args(perm_list);
-
-    // Update the preconditions
-    SetofCond updated_preconditions;
-    for (const auto& precond : updated_action.get_preconditions()) {
-        Condition updated_precond = precond;
-        updated_precond.set_args(perm_list);
-        updated_preconditions.insert(updated_precond);
-    }
-    updated_action.set_preconditions(updated_preconditions);
-
-    // Update the effects
-    SetofCond updated_effects;
-    for (const auto& effect : updated_action.get_effects()) {
-        Condition updated_effect = effect;
-        updated_effect.set_args(perm_list);
-        updated_effects.insert(updated_effect);
-    }
-    updated_action.set_effects(updated_effects);
+    updated_action.update_args(perm_list);
+    updated_action.update_preconditions_args(perm_list);
+    updated_action.update_effects_args(perm_list);
 
     return updated_action;
 }
