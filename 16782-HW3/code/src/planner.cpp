@@ -273,7 +273,18 @@ public:
 
     // Method to set or update the arguments
     void set_args(const list<string>& new_args) {
-        args = new_args;
+        if (new_args.size() != this->args.size())
+            throw runtime_error("Number of arguments do not match!");
+        else{
+            auto it_new = new_args.begin();
+            auto it_old = this->args.begin();
+            while (it_new != new_args.end() && it_old != this->args.end()) {
+                *it_old = *it_new;
+                ++it_new;
+                ++it_old;
+            }
+            cout << "Arguments updated!" << endl;
+        }
     }
 
     // Method to set or update the preconditions
@@ -789,15 +800,16 @@ Env* create_env(char* filename)
     return env;
 }
 
-typedef unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator> SetofCond;
+typedef unordered_set<GroundedCondition, GroundedConditionHasher, GroundedConditionComparator> SetofGCond;
+typedef unordered_set<Condition, ConditionHasher, ConditionComparator> SetofCond;
 
 struct Node {
-    SetofCond conditions;
+    SetofGCond conditions;
     double cost;
     shared_ptr<Node> parent;
     Action action; 
 
-    Node(shared_ptr<Node> parent, const SetofCond& conditions, double cost, const Action& action)
+    Node(shared_ptr<Node> parent, const SetofGCond& conditions, double cost, const Action& action)
         : parent(parent), conditions(conditions), cost(cost), action(action) {}
 };
 
@@ -838,42 +850,6 @@ vector<vector<string>> generatePNC(const vector<string>& symbols, int numArgs) {
     return permutations;
 }
 
-bool ArePrecondSatisfied(const Action& action, const SetofCond& conditions, const list<string>& args)
-{
-    Action act = action;
-    act.set_args(args);
-
-    for (Condition precond : act.get_preconditions())
-    {
-        precond.set_args(args);
-        GroundedCondition pregc = GroundedCondition(precond.get_predicate(), precond.get_args(), precond.get_truth());
-        pregc.printArgValues();
-        
-        if (conditions.find(pregc) == conditions.end())
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-SetofCond applyEffect(const Action& action, const SetofCond& conditions)
-{
-    SetofCond newConditions = conditions;
-    for (const Condition& effect : action.get_effects())
-    {
-        if (effect.get_truth())
-        {
-            newConditions.insert(GroundedCondition(effect.get_predicate(), effect.get_args()));
-        }
-        else
-        {
-            newConditions.erase(GroundedCondition(effect.get_predicate(), effect.get_args()));
-        }
-    }
-    return newConditions;
-}
-
 void printActionArgs(const Action& action) {
     const list<string>& args = action.get_args();
     cout << "Arguments: ";
@@ -890,6 +866,75 @@ void printPreconditions(const Action& action) {
         cout << precond << " ";
     }
     cout << endl;
+}
+
+void printGConditions(const SetofGCond& conditions) {
+    cout << "Ground conditions: ";
+    for (const auto& condition : conditions) {
+        cout << condition << " ";
+    }
+    cout << endl;
+}
+
+Action updateActionWithSymbols(const Action& action, const list<string>& perm_list) {
+
+    Action updated_action = action;
+
+    // Update the arguments
+    updated_action.set_args(perm_list);
+
+    // Update the preconditions
+    SetofCond updated_preconditions;
+    for (const auto& precond : updated_action.get_preconditions()) {
+        Condition updated_precond = precond;
+        updated_precond.set_args(perm_list);
+        updated_preconditions.insert(updated_precond);
+    }
+    updated_action.set_preconditions(updated_preconditions);
+
+    // Update the effects
+    SetofCond updated_effects;
+    for (const auto& effect : updated_action.get_effects()) {
+        Condition updated_effect = effect;
+        updated_effect.set_args(perm_list);
+        updated_effects.insert(updated_effect);
+    }
+    updated_action.set_effects(updated_effects);
+
+    return updated_action;
+}
+
+bool ArePrecondSatisfied(const Action& act, const SetofGCond& conditions)
+{
+    for (Condition precond : act.get_preconditions())
+    {
+        printPreconditions(act);
+        GroundedCondition pregc = GroundedCondition(precond.get_predicate(), precond.get_args(), precond.get_truth());
+        // pregc.printArgValues();
+        
+        if (conditions.find(pregc) == conditions.end())
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+SetofGCond applyEffect(const Action& action, const SetofGCond& conditions)
+{
+    SetofGCond newConditions = conditions;
+    for (const Condition& effect : action.get_effects())
+    {
+        if (effect.get_truth())
+        {
+            newConditions.insert(GroundedCondition(effect.get_predicate(), effect.get_args()));
+        }
+        else
+        {
+            newConditions.erase(GroundedCondition(effect.get_predicate(), effect.get_args()));
+        }
+    }
+    return newConditions;
 }
 
 list<GroundedAction> planner(Env* env)
@@ -946,15 +991,13 @@ list<GroundedAction> planner(Env* env)
 
             for (const auto& perm : permutations){
                 
-                // Action act = action;
                 list<string> perm_list(perm.begin(), perm.end());
-                // act.set_args(perm_list);
+                Action act = updateActionWithSymbols(action, perm_list);
                 // printActionArgs(act);
-                // printPreconditions(act);
 
                 cout << "Inside PNC loop" << endl;
 
-                if (ArePrecondSatisfied(action, current->conditions, perm_list)){
+                if (ArePrecondSatisfied(act, current->conditions)){
                     cout << "Preconditions satisfied" << endl;
 
                     auto newConditions = applyEffect(act, current->conditions);
