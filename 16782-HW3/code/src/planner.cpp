@@ -182,13 +182,7 @@ public:
         if (new_args.size() != this->args.size())
             throw runtime_error("Number of arguments do not match!");
 
-        auto it_new = new_args.begin();
-        auto it_old = this->args.begin();
-        while (it_new != new_args.end() && it_old != this->args.end()) {
-            *it_old = *it_new;
-            ++it_new;
-            ++it_old;
-        }
+        args = new_args;
         cout << "Condition arguments updated!" << endl;
     }
 
@@ -261,6 +255,21 @@ class Action
     unordered_set<Condition, ConditionHasher, ConditionComparator> preconditions;
     unordered_set<Condition, ConditionHasher, ConditionComparator> effects;
 
+    unordered_map<string, string> create_arg_map(const list<string>& old_args, const list<string>& new_args) {
+        if (old_args.size() != new_args.size())
+            throw runtime_error("Number of arguments do not match!");
+
+        unordered_map<string, string> arg_map;
+        auto it_old = old_args.begin();
+        auto it_new = new_args.begin();
+        while (it_old != old_args.end() && it_new != new_args.end()) {
+            arg_map[*it_old] = *it_new;
+            ++it_old;
+            ++it_new;
+        }
+        return arg_map;
+    }
+
 public:
     Action(const string &name, const list<string>& args,
            const unordered_set<Condition, ConditionHasher, ConditionComparator>& preconditions,
@@ -282,34 +291,24 @@ public:
     }
 
     // Method to set or update the arguments
-    void update_args(const list<string>& new_args) {
+    void set_args(const list<string>& new_args) {
         if (new_args.size() != this->args.size())
             throw runtime_error("Number of arguments do not match!");
         else{
-            auto it_new = new_args.begin();
-            auto it_old = this->args.begin();
-            while (it_new != new_args.end() && it_old != this->args.end()) {
-                *it_old = *it_new;
-                ++it_new;
-                ++it_old;
-            }
+            args = new_args;
             cout << "Arguments updated!" << endl;
         }
     }
 
     // Method to set or update the arguments for preconditions
     void update_preconditions_args(const list<string>& new_args) {
+        unordered_map<string, string> arg_map = create_arg_map(args, new_args);
         for (auto& precond : preconditions) {
             list<string> precond_args = precond.get_args();
-            if (new_args.size() != precond_args.size())
-                throw runtime_error("Number of arguments do not match for precondition!");
-
-            auto it_new = new_args.begin();
-            auto it_old = precond_args.begin();
-            while (it_new != new_args.end() && it_old != precond_args.end()) {
-                *it_old = *it_new;
-                ++it_new;
-                ++it_old;
+            for (auto& arg : precond_args) {
+                if (arg_map.find(arg) != arg_map.end()) {
+                    arg = arg_map[arg];
+                }
             }
             Condition updated_precond = precond;
             updated_precond.set_args(precond_args);
@@ -321,17 +320,13 @@ public:
 
     // Method to set or update the arguments for effects
     void update_effects_args(const list<string>& new_args) {
+        unordered_map<string, string> arg_map = create_arg_map(args, new_args);
         for (auto& effect : effects) {
             list<string> effect_args = effect.get_args();
-            if (new_args.size() != effect_args.size())
-                throw runtime_error("Number of arguments do not match for effect!");
-
-            auto it_new = new_args.begin();
-            auto it_old = effect_args.begin();
-            while (it_new != new_args.end() && it_old != effect_args.end()) {
-                *it_old = *it_new;
-                ++it_new;
-                ++it_old;
+            for (auto& arg : effect_args) {
+                if (arg_map.find(arg) != arg_map.end()) {
+                    arg = arg_map[arg];
+                }
             }
             Condition updated_effect = effect;
             updated_effect.set_args(effect_args);
@@ -925,7 +920,7 @@ Action updateActionWithSymbols(const Action& action, const list<string>& perm_li
     Action updated_action = action;
 
     // Update the arguments
-    updated_action.update_args(perm_list);
+    updated_action.set_args(perm_list);
     updated_action.update_preconditions_args(perm_list);
     updated_action.update_effects_args(perm_list);
 
