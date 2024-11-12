@@ -78,6 +78,14 @@ public:
         return this->truth;
     }
 
+    void printArgValues() const {
+        cout << "Arguments: ";
+        for (const string& arg : arg_values) {
+            cout << arg << " ";
+        }
+        cout << endl;
+    }
+
     friend ostream& operator<<(ostream& os, const GroundedCondition& pred)
     {
         os << pred.toString() << " ";
@@ -820,6 +828,7 @@ bool ArePrecondSatisfied(const Action& action, const SetofCond& conditions)
     for (const Condition& precond : action.get_preconditions())
     {
         GroundedCondition pregc = GroundedCondition(precond.get_predicate(), precond.get_args(), precond.get_truth());
+        
         if (conditions.find(pregc) == conditions.end())
         {
             return false;
