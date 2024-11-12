@@ -828,6 +828,7 @@ bool ArePrecondSatisfied(const Action& action, const SetofCond& conditions)
     for (const Condition& precond : action.get_preconditions())
     {
         GroundedCondition pregc = GroundedCondition(precond.get_predicate(), precond.get_args(), precond.get_truth());
+        pregc.printArgValues();
         
         if (conditions.find(pregc) == conditions.end())
         {
