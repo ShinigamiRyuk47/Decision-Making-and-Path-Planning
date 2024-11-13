@@ -893,7 +893,7 @@ unordered_set<Condition, ConditionHasher, ConditionComparator> update_preconditi
         updated_preconditions.insert(updated_precond);
     }
 
-    cout << "Preconditions arguments updated!" << endl;
+    // cout << "Preconditions arguments updated!" << endl;
     return updated_preconditions;
 }
 
@@ -912,7 +912,7 @@ unordered_set<Condition, ConditionHasher, ConditionComparator> update_effects_ar
         updated_effects.insert(updated_effect);
     }
 
-    cout << "Effects arguments updated!" << endl;
+    // cout << "Effects arguments updated!" << endl;
     return updated_effects;
 }
 
@@ -1036,7 +1036,7 @@ list<GroundedAction> planner(Env* env)
 
             for (const auto& perm : permutations){
 
-                cout << "Inside PNC loop" << endl;
+                // cout << "Inside PNC loop" << endl;
                 
                 list<string> perm_list(perm.begin(), perm.end());
                 Action act = updateActionWithSymbols(action, perm_list);  
