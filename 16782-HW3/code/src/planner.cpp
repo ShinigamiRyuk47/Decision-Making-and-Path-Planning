@@ -284,63 +284,6 @@ public:
         cout << "Arguments updated!" << endl;
     }
 
-    unordered_map<string, string> create_arg_map(const list<string>& old_args, const list<string>& new_args) {
-        if (old_args.size() != new_args.size())
-            throw runtime_error("Number of arguments do not match!");
-
-        unordered_map<string, string> arg_map;
-        auto it_old = old_args.begin();
-        auto it_new = new_args.begin();
-        while (it_old != old_args.end() && it_new != new_args.end()) {
-            arg_map[*it_old] = *it_new;
-            ++it_old;
-            ++it_new;
-        }
-        return arg_map;
-    }
-
-    // Method to set or update the arguments for preconditions
-    unordered_set<Condition, ConditionHasher, ConditionComparator> update_preconditions_args(const list<string>& new_args) {
-        unordered_map<string, string> arg_map = create_arg_map(args, new_args);
-        unordered_set<Condition, ConditionHasher, ConditionComparator> updated_preconditions;
-
-        for (auto& precond : preconditions) {
-            list<string> precond_args = precond.get_args();
-            for (auto& arg : precond_args) {
-                if (arg_map.find(arg) != arg_map.end()) {
-                    arg = arg_map[arg];
-                }
-            }
-            Condition updated_precond = Condition(precond.get_predicate(), precond_args, precond.get_truth());
-            updated_preconditions.erase(precond);
-            updated_preconditions.insert(updated_precond);
-        }
-
-        cout << "Preconditions arguments updated!" << endl;
-        return updated_preconditions;
-    }
-
-    // Method to set or update the arguments for effects
-    unordered_set<Condition, ConditionHasher, ConditionComparator> update_effects_args(const list<string>& new_args) {
-        unordered_map<string, string> arg_map = create_arg_map(args, new_args);
-        unordered_set<Condition, ConditionHasher, ConditionComparator> updated_effects;
-
-        for (auto& effect : effects) {
-            list<string> effect_args = effect.get_args();
-            for (auto& arg : effect_args) {
-                if (arg_map.find(arg) != arg_map.end()) {
-                    arg = arg_map[arg];
-                }
-            }
-            Condition updated_effect = Condition(effect.get_predicate(), effect_args, effect.get_truth());
-            updated_effects.erase(effect);
-            updated_effects.insert(updated_effect);
-        }
-
-        cout << "Effects arguments updated!" << endl;
-        return updated_effects;
-    }
-
     string get_name() const
     {
         return this->name;
@@ -920,17 +863,65 @@ void printGConditions(const SetofGCond& conditions) {
     cout << endl;
 }
 
+unordered_map<string, string> create_arg_map(const list<string>& old_args, const list<string>& new_args) {
+    if (old_args.size() != new_args.size())
+        throw runtime_error("Number of arguments do not match!");
+
+    unordered_map<string, string> arg_map;
+    auto it_old = old_args.begin();
+    auto it_new = new_args.begin();
+    while (it_old != old_args.end() && it_new != new_args.end()) {
+        arg_map[*it_old] = *it_new;
+        ++it_old;
+        ++it_new;
+    }
+    return arg_map;
+}
+
+unordered_set<Condition, ConditionHasher, ConditionComparator> update_preconditions_args(const Action& action, const list<string>& new_args) {
+    unordered_map<string, string> arg_map = create_arg_map(action.get_args(), new_args);
+    unordered_set<Condition, ConditionHasher, ConditionComparator> updated_preconditions;
+
+    for (const auto& precond : action.get_preconditions()) {
+        list<string> precond_args = precond.get_args();
+        for (auto& arg : precond_args) {
+            if (arg_map.find(arg) != arg_map.end()) {
+                arg = arg_map[arg];
+            }
+        }
+        Condition updated_precond = Condition(precond.get_predicate(), precond_args, precond.get_truth());
+        updated_preconditions.insert(updated_precond);
+    }
+
+    cout << "Preconditions arguments updated!" << endl;
+    return updated_preconditions;
+}
+
+unordered_set<Condition, ConditionHasher, ConditionComparator> update_effects_args(const Action& action, const list<string>& new_args) {
+    unordered_map<string, string> arg_map = create_arg_map(action.get_args(), new_args);
+    unordered_set<Condition, ConditionHasher, ConditionComparator> updated_effects;
+
+    for (const auto& effect : action.get_effects()) {
+        list<string> effect_args = effect.get_args();
+        for (auto& arg : effect_args) {
+            if (arg_map.find(arg) != arg_map.end()) {
+                arg = arg_map[arg];
+            }
+        }
+        Condition updated_effect = Condition(effect.get_predicate(), effect_args, effect.get_truth());
+        updated_effects.insert(updated_effect);
+    }
+
+    cout << "Effects arguments updated!" << endl;
+    return updated_effects;
+}
+
 Action updateActionWithSymbols(const Action& action, const list<string>& perm_list) {
 
-    Action updated_action = Action(action.get_name(), action.get_args(), action.get_preconditions(), action.get_effects());
-    cout << "Action: " << updated_action.get_name() << " updated" << endl;
+    SetofCond updated_preconditions = update_preconditions_args(action, perm_list);
+    SetofCond updated_effects = update_effects_args(action, perm_list);
 
-    // Update the arguments
-    updated_action.set_args(perm_list);
-    SetofCond updated_preconditions = updated_action.update_preconditions_args(perm_list);
-    SetofCond updated_effects = updated_action.update_effects_args(perm_list);
-
-    return Action(updated_action.get_name(), updated_action.get_args(), updated_preconditions, updated_effects);
+    return Action(action.get_name(), perm_list, updated_preconditions, updated_effects);
 }
 
 bool ArePrecondSatisfied(const Action& act, const SetofGCond& conditions)
