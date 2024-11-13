@@ -928,7 +928,7 @@ bool ArePrecondSatisfied(const Action& act, const SetofGCond& conditions)
 {
     for (Condition precond : act.get_preconditions())
     {
-        printPreconditions(act);
+        // printPreconditions(act);
         GroundedCondition pregc = GroundedCondition(precond.get_predicate(), precond.get_args(), precond.get_truth());
         // pregc.printArgValues();
         
@@ -955,6 +955,18 @@ SetofGCond applyEffect(const Action& action, const SetofGCond& conditions)
         }
     }
     return newConditions;
+}
+
+bool IsGoalReached(const SetofGCond& conditions, const SetofGCond& goal_conditions)
+{
+    for (const GroundedCondition& goal : goal_conditions)
+    {
+        if (conditions.find(goal) == conditions.end())
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 list<GroundedAction> planner(Env* env)
@@ -996,7 +1008,7 @@ list<GroundedAction> planner(Env* env)
         open.pop();
         cout << "Current state: " << current->conditions.size() << endl;
 
-        if (current->conditions == env->get_goal_conditions()){
+        if (IsGoalReached(current->conditions, env->get_goal_conditions())){
             cout << "GOAL REACHED" << endl;
             // for (shared_ptr<Node> state = current; state != nullptr; state = state->parent){
                 
