@@ -255,21 +255,6 @@ class Action
     unordered_set<Condition, ConditionHasher, ConditionComparator> preconditions;
     unordered_set<Condition, ConditionHasher, ConditionComparator> effects;
 
-    unordered_map<string, string> create_arg_map(const list<string>& old_args, const list<string>& new_args) {
-        if (old_args.size() != new_args.size())
-            throw runtime_error("Number of arguments do not match!");
-
-        unordered_map<string, string> arg_map;
-        auto it_old = old_args.begin();
-        auto it_new = new_args.begin();
-        while (it_old != old_args.end() && it_new != new_args.end()) {
-            arg_map[*it_old] = *it_new;
-            ++it_old;
-            ++it_new;
-        }
-        return arg_map;
-    }
-
 public:
     Action(const string &name, const list<string>& args,
            const unordered_set<Condition, ConditionHasher, ConditionComparator>& preconditions,
@@ -298,6 +283,21 @@ public:
             args = new_args;
             // cout << "Arguments updated!" << endl;
         }
+    }
+
+    unordered_map<string, string> create_arg_map(const list<string>& old_args, const list<string>& new_args) {
+        if (old_args.size() != new_args.size())
+            throw runtime_error("Number of arguments do not match!");
+
+        unordered_map<string, string> arg_map;
+        auto it_old = old_args.begin();
+        auto it_new = new_args.begin();
+        while (it_old != old_args.end() && it_new != new_args.end()) {
+            arg_map[*it_old] = *it_new;
+            ++it_old;
+            ++it_new;
+        }
+        return arg_map;
     }
 
     // Method to set or update the arguments for preconditions
