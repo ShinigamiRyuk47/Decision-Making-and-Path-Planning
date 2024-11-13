@@ -792,12 +792,12 @@ typedef unordered_set<Condition, ConditionHasher, ConditionComparator> SetofCond
 
 struct Node {
     SetofGCond conditions;
-    double cost;
+    double g;
     shared_ptr<Node> parent;
     Action action; 
 
     Node(shared_ptr<Node> parent, const SetofGCond& conditions, double cost, const Action& action)
-        : parent(parent), conditions(conditions), cost(cost), action(action) {}
+        : parent(parent), conditions(conditions), g(cost), action(action) {}
 };
 
 // Function to generate all combinations of symbols
@@ -969,6 +969,19 @@ bool IsGoalReached(const SetofGCond& conditions, const SetofGCond& goal_conditio
     return true;
 }
 
+list<GroundedAction> backTrack(shared_ptr<Node> current) {
+
+    cout << "Backtracking..." << endl;
+    
+    list<GroundedAction> actions;
+    shared_ptr<Node> temp = current;
+    while (temp->parent != nullptr) {
+        actions.push_front(GroundedAction(temp->action.get_name(), temp->action.get_args()));
+        temp = temp->parent;
+    }
+    return actions;
+}
+
 list<GroundedAction> planner(Env* env)
 {
     //////////////////////////////////////////
@@ -987,7 +1000,7 @@ list<GroundedAction> planner(Env* env)
     }
 
     // Create a priority queue
-    priority_queue<shared_ptr<Node>, vector<shared_ptr<Node>>, function<bool(shared_ptr<Node>, shared_ptr<Node>)>> open([](shared_ptr<Node> a, shared_ptr<Node> b) { return a->cost > b->cost; });
+    priority_queue<shared_ptr<Node>, vector<shared_ptr<Node>>, function<bool(shared_ptr<Node>, shared_ptr<Node>)>> open([](shared_ptr<Node> a, shared_ptr<Node> b) { return a->g > b->g; });
     open.push(startState);
     if (open.empty()) {
         throw runtime_error("Failed to create open list.");
@@ -1010,10 +1023,7 @@ list<GroundedAction> planner(Env* env)
 
         if (IsGoalReached(current->conditions, env->get_goal_conditions())){
             cout << "GOAL REACHED" << endl;
-            // for (shared_ptr<Node> state = current; state != nullptr; state = state->parent){
-                
-            // }
-            return actions;
+            return backTrack(current);;
         }
 
         for (const Action& action : env->get_actions()){
@@ -1038,7 +1048,7 @@ list<GroundedAction> planner(Env* env)
                     cout << "Effects applied" << endl;
 
                     if (closed.find(make_shared<Node>(nullptr, newConditions, 0, act)) == closed.end()){
-                        auto newCost = current->cost + 1;
+                        auto newCost = current->g + 1;
                         auto newNode = make_shared<Node>(current, newConditions, newCost, act);
                         open.push(newNode);
                         cout << "New state added" << endl;
@@ -1051,10 +1061,10 @@ list<GroundedAction> planner(Env* env)
         closed.insert(current);
     }
 
-    cout << "Returning list of actions" << endl;
-    actions.push_back(GroundedAction("MoveToTable", { "A", "B" }));
-    actions.push_back(GroundedAction("Move", { "C", "Table", "A" }));
-    actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
+    // cout << "Returning list of actions" << endl;
+    // actions.push_back(GroundedAction("MoveToTable", { "A", "B" }));
+    // actions.push_back(GroundedAction("Move", { "C", "Table", "A" }));
+    // actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
 
     return actions;
 }
