@@ -1048,9 +1048,9 @@ list<GroundedAction> planner(Env* env)
                     cout << "Effects applied" << endl;
 
                     auto newCost = current->g + 1;
+                    auto newNode = make_shared<Node>(current, newConditions, newCost, act);
 
-                    if (closed.find(make_shared<Node>(current, newConditions, newCost, act)) == closed.end()){
-                        auto newNode = make_shared<Node>(current, newConditions, newCost, act);
+                    if (closed.find(newNode) == closed.end()){
                         open.push(newNode);
                         cout << "New state added" << endl;
                     }
