@@ -183,7 +183,7 @@ public:
             throw runtime_error("Number of arguments do not match!");
 
         args = new_args;
-        cout << "Condition arguments updated!" << endl;
+        // cout << "Condition arguments updated!" << endl;
     }
 
     friend ostream& operator<<(ostream& os, const Condition& cond)
@@ -296,7 +296,7 @@ public:
             throw runtime_error("Number of arguments do not match!");
         else{
             args = new_args;
-            cout << "Arguments updated!" << endl;
+            // cout << "Arguments updated!" << endl;
         }
     }
 
@@ -315,7 +315,7 @@ public:
             preconditions.erase(precond);
             preconditions.insert(updated_precond);
         }
-        cout << "Preconditions arguments updated!" << endl;
+        // cout << "Preconditions arguments updated!" << endl;
     }
 
     // Method to set or update the arguments for effects
@@ -333,7 +333,7 @@ public:
             effects.erase(effect);
             effects.insert(updated_effect);
         }
-        cout << "Effects arguments updated!" << endl;
+        // cout << "Effects arguments updated!" << endl;
     }
 
     string get_name() const
@@ -917,7 +917,7 @@ void printGConditions(const SetofGCond& conditions) {
 
 Action updateActionWithSymbols(const Action& action, const list<string>& perm_list) {
 
-    Action updated_action = action;
+    Action updated_action = Action(action.get_name(), action.get_args(), action.get_preconditions(), action.get_effects());
 
     // Update the arguments
     updated_action.set_args(perm_list);
@@ -1013,12 +1013,12 @@ list<GroundedAction> planner(Env* env)
             const auto& permutations = generatePNC(symbols, action.get_args().size());
 
             for (const auto& perm : permutations){
+
+                cout << "Inside PNC loop" << endl;
                 
                 list<string> perm_list(perm.begin(), perm.end());
                 Action act = updateActionWithSymbols(action, perm_list);
-                // printActionArgs(act);
-
-                cout << "Inside PNC loop" << endl;
+                cout << "Action updated" << endl;   
 
                 if (ArePrecondSatisfied(act, current->conditions)){
                     cout << "Preconditions satisfied" << endl;
