@@ -281,7 +281,7 @@ public:
             throw runtime_error("Number of arguments do not match!");
         else{
             args = new_args;
-            // cout << "Arguments updated!" << endl;
+            cout << "Arguments updated!" << endl;
         }
     }
 
@@ -301,8 +301,10 @@ public:
     }
 
     // Method to set or update the arguments for preconditions
-    void update_preconditions_args(const list<string>& new_args) {
+    SetofCond update_preconditions_args(const list<string>& new_args) {
         unordered_map<string, string> arg_map = create_arg_map(args, new_args);
+        SetofCond updated_preconditions;
+
         for (auto& precond : preconditions) {
             list<string> precond_args = precond.get_args();
             for (auto& arg : precond_args) {
@@ -310,17 +312,19 @@ public:
                     arg = arg_map[arg];
                 }
             }
-            Condition updated_precond = precond;
-            updated_precond.set_args(precond_args);
-            preconditions.erase(precond);
-            preconditions.insert(updated_precond);
+            Condition updated_precond = Condition(precond.get_predicate(), precond_args, precond.get_truth());
+            updated_preconditions.insert(updated_precond);
         }
-        // cout << "Preconditions arguments updated!" << endl;
+
+        cout << "Preconditions arguments updated!" << endl;
+        return updated_preconditions;
     }
 
     // Method to set or update the arguments for effects
-    void update_effects_args(const list<string>& new_args) {
+    SetofCond update_effects_args(const list<string>& new_args) {
         unordered_map<string, string> arg_map = create_arg_map(args, new_args);
+        SetofCond updated_effects;
+
         for (auto& effect : effects) {
             list<string> effect_args = effect.get_args();
             for (auto& arg : effect_args) {
@@ -328,12 +332,12 @@ public:
                     arg = arg_map[arg];
                 }
             }
-            Condition updated_effect = effect;
-            updated_effect.set_args(effect_args);
-            effects.erase(effect);
-            effects.insert(updated_effect);
+            Condition updated_effect = Condition(effect.get_predicate(), effect_args, effect.get_truth());
+            updated_effects.insert(updated_effect);
         }
-        // cout << "Effects arguments updated!" << endl;
+
+        cout << "Effects arguments updated!" << endl;
+        return updated_effects;
     }
 
     string get_name() const
@@ -918,6 +922,7 @@ void printGConditions(const SetofGCond& conditions) {
 Action updateActionWithSymbols(const Action& action, const list<string>& perm_list) {
 
     Action updated_action = Action(action.get_name(), action.get_args(), action.get_preconditions(), action.get_effects());
+    cout << "Action: " << updated_action.get_name() << " updated" << endl;
 
     // Update the arguments
     updated_action.set_args(perm_list);
@@ -1011,6 +1016,9 @@ list<GroundedAction> planner(Env* env)
             cout << "Action: " << action.get_name() << endl;
 
             const auto& permutations = generatePNC(symbols, action.get_args().size());
+            if (permutations.empty()){
+                throw runtime_error("Failed to generate permutations and combinations.");
+            }
 
             for (const auto& perm : permutations){
 
