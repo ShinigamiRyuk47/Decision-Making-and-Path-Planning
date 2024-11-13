@@ -301,9 +301,9 @@ public:
     }
 
     // Method to set or update the arguments for preconditions
-    SetofCond update_preconditions_args(const list<string>& new_args) {
+    unordered_set<Condition, ConditionHasher, ConditionComparator> update_preconditions_args(const list<string>& new_args) {
         unordered_map<string, string> arg_map = create_arg_map(args, new_args);
-        SetofCond updated_preconditions;
+        unordered_set<Condition, ConditionHasher, ConditionComparator> updated_preconditions;
 
         for (auto& precond : preconditions) {
             list<string> precond_args = precond.get_args();
@@ -313,6 +313,7 @@ public:
                 }
             }
             Condition updated_precond = Condition(precond.get_predicate(), precond_args, precond.get_truth());
+            updated_preconditions.erase(precond);
             updated_preconditions.insert(updated_precond);
         }
 
@@ -321,9 +322,9 @@ public:
     }
 
     // Method to set or update the arguments for effects
-    SetofCond update_effects_args(const list<string>& new_args) {
+    unordered_set<Condition, ConditionHasher, ConditionComparator> update_effects_args(const list<string>& new_args) {
         unordered_map<string, string> arg_map = create_arg_map(args, new_args);
-        SetofCond updated_effects;
+        unordered_set<Condition, ConditionHasher, ConditionComparator> updated_effects;
 
         for (auto& effect : effects) {
             list<string> effect_args = effect.get_args();
@@ -333,6 +334,7 @@ public:
                 }
             }
             Condition updated_effect = Condition(effect.get_predicate(), effect_args, effect.get_truth());
+            updated_effects.erase(effect);
             updated_effects.insert(updated_effect);
         }
 
@@ -926,10 +928,10 @@ Action updateActionWithSymbols(const Action& action, const list<string>& perm_li
 
     // Update the arguments
     updated_action.set_args(perm_list);
-    updated_action.update_preconditions_args(perm_list);
-    updated_action.update_effects_args(perm_list);
+    SetofCond updated_preconditions = updated_action.update_preconditions_args(perm_list);
+    SetofCond updated_effects = updated_action.update_effects_args(perm_list);
 
-    return updated_action;
+    return Action(updated_action.get_name(), updated_action.get_args(), updated_preconditions, updated_effects);
 }
 
 bool ArePrecondSatisfied(const Action& act, const SetofGCond& conditions)
@@ -1025,8 +1027,7 @@ list<GroundedAction> planner(Env* env)
                 cout << "Inside PNC loop" << endl;
                 
                 list<string> perm_list(perm.begin(), perm.end());
-                Action act = updateActionWithSymbols(action, perm_list);
-                cout << "Action updated" << endl;   
+                Action act = updateActionWithSymbols(action, perm_list);  
 
                 if (ArePrecondSatisfied(act, current->conditions)){
                     cout << "Preconditions satisfied" << endl;
