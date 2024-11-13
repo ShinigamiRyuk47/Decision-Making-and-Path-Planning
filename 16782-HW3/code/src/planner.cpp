@@ -279,10 +279,9 @@ public:
     void set_args(const list<string>& new_args) {
         if (new_args.size() != this->args.size())
             throw runtime_error("Number of arguments do not match!");
-        else{
-            args = new_args;
-            cout << "Arguments updated!" << endl;
-        }
+        
+        args = new_args;
+        cout << "Arguments updated!" << endl;
     }
 
     unordered_map<string, string> create_arg_map(const list<string>& old_args, const list<string>& new_args) {
