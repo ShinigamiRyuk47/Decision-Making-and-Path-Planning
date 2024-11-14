@@ -12,6 +12,7 @@
 #include <unordered_set>
 #include <string>
 #include <memory> // For smart pointers
+#include <chrono>
 
 #define SYMBOLS 0
 #define INITIAL 1
@@ -982,6 +983,18 @@ bool IsGoalReached(const SetofGCond& conditions, const SetofGCond& goal_conditio
     return true;
 }
 
+bool NotInClosedList(const SetofGCond& conditions, const unordered_set<shared_ptr<Node>>& closed)
+{
+    for (const shared_ptr<Node>& node : closed)
+    {
+        if (node->conditions == conditions)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 list<GroundedAction> backTrack(shared_ptr<Node> current) {
 
     cout << "Backtracking..." << endl;
@@ -1002,6 +1015,7 @@ list<GroundedAction> planner(Env* env)
     //////////////////////////////////////////
 
     // Blocks World example (TODO: CHANGE THIS)
+    auto start = chrono::high_resolution_clock::now();
     list<GroundedAction> actions;
 
     // Create a state
@@ -1027,6 +1041,8 @@ list<GroundedAction> planner(Env* env)
     vector<string> symbols(env->get_symbols().begin(), env->get_symbols().end());
     // Sort symbols to ensure we start with the lexicographically smallest permutation
     sort(symbols.begin(), symbols.end()); 
+
+    auto pncMap = generatePNCMap(env, symbols);
     
     while(!open.empty()){
 
@@ -1042,12 +1058,7 @@ list<GroundedAction> planner(Env* env)
         for (const Action& action : env->get_actions()){
             cout << "Action: " << action.get_name() << endl;
 
-            const auto& permutations = generatePNC(symbols, action.get_args().size());
-            if (permutations.empty()){
-                throw runtime_error("Failed to generate permutations and combinations.");
-            }
-
-            for (const auto& perm : permutations){
+            for (const auto& perm : pncMap[action.get_args().size()]) {
 
                 // cout << "Inside PNC loop" << endl;
                 
@@ -1060,15 +1071,13 @@ list<GroundedAction> planner(Env* env)
                     auto newConditions = applyEffect(act, current->conditions);
                     cout << "Effects applied" << endl;
 
-                    auto newCost = current->g + 1;
-                    auto newNode = make_shared<Node>(current, newConditions, newCost, act);
-
-                    if (closed.find(newNode) == closed.end()){
+                    if (NotInClosedList(newConditions, closed)){
+                        auto newCost = current->g + 1;
+                        auto newNode = make_shared<Node>(current, newConditions, newCost, act);
                         open.push(newNode);
                         cout << "New state added" << endl;
                     }
                 }
-
             }
         }
         closed.insert(current);
@@ -1078,6 +1087,10 @@ list<GroundedAction> planner(Env* env)
     // actions.push_back(GroundedAction("MoveToTable", { "A", "B" }));
     // actions.push_back(GroundedAction("Move", { "C", "Table", "A" }));
     // actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
+
+    auto end = chrono::high_resolution_clock::now();
+    chrono::duration<double> duration = end - start;
+    cout << "Execution time: " << duration.count() << " seconds" << endl;
 
     return actions;
 }
