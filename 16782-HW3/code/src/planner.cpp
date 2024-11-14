@@ -837,6 +837,19 @@ vector<vector<string>> generatePNC(const vector<string>& symbols, int numArgs) {
     return permutations;
 }
 
+unordered_map<int, vector<vector<string>>> generatePNCMap(const Env* env, const vector<string>& symbols) {
+    unordered_map<int, vector<vector<string>>> pncMap;
+
+    for (const Action& action : env->get_actions()) {
+        int numArgs = action.get_args().size();
+        if (pncMap.find(numArgs) == pncMap.end()) {
+            pncMap[numArgs] = generatePNC(symbols, numArgs);
+        }
+    }
+
+    return pncMap;
+}
+
 void printActionArgs(const Action& action) {
     const list<string>& args = action.get_args();
     cout << "Arguments: ";
