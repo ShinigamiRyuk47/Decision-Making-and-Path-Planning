@@ -794,11 +794,13 @@ typedef unordered_set<Condition, ConditionHasher, ConditionComparator> SetofCond
 struct Node {
     SetofGCond conditions;
     double g;
+    double h;
+    double f;
     shared_ptr<Node> parent;
     Action action; 
 
-    Node(shared_ptr<Node> parent, const SetofGCond& conditions, double cost, const Action& action)
-        : parent(parent), conditions(conditions), g(cost), action(action) {}
+    Node(shared_ptr<Node> parent, const SetofGCond& conditions, double g, double h, const Action& action)
+        : parent(parent), conditions(conditions), g(g), h(h), f(g+h), action(action) {}
 };
 
 // Function to generate all combinations of symbols
@@ -995,6 +997,19 @@ bool NotInClosedList(const SetofGCond& conditions, const unordered_set<shared_pt
     return true;
 }
 
+double calcHeuristic(const SetofGCond& conditions, const SetofGCond& goal_conditions)
+{
+    int h = 0;
+    for (const GroundedCondition& goal : goal_conditions)
+    {
+        if (conditions.find(goal) == conditions.end())
+        {
+            h++;
+        }
+    }
+    return h;
+}
+
 list<GroundedAction> backTrack(shared_ptr<Node> current) {
 
     cout << "Backtracking..." << endl;
@@ -1019,7 +1034,7 @@ list<GroundedAction> planner(Env* env)
     list<GroundedAction> actions;
 
     // Create a state
-    auto startState = make_shared<Node>(nullptr, env->get_initial_conditions(), 0, Action("", {}, {}, {}));
+    auto startState = make_shared<Node>(nullptr, env->get_initial_conditions(), 0, 0, Action("", {}, {}, {}));
     if (!startState) {
         throw runtime_error("Failed to create start state.");
     } else {
@@ -1027,7 +1042,7 @@ list<GroundedAction> planner(Env* env)
     }
 
     // Create a priority queue
-    priority_queue<shared_ptr<Node>, vector<shared_ptr<Node>>, function<bool(shared_ptr<Node>, shared_ptr<Node>)>> open([](shared_ptr<Node> a, shared_ptr<Node> b) { return a->g > b->g; });
+    priority_queue<shared_ptr<Node>, vector<shared_ptr<Node>>, function<bool(shared_ptr<Node>, shared_ptr<Node>)>> open([](shared_ptr<Node> a, shared_ptr<Node> b) { return a->f > b->f; });
     open.push(startState);
     if (open.empty()) {
         throw runtime_error("Failed to create open list.");
@@ -1048,7 +1063,7 @@ list<GroundedAction> planner(Env* env)
 
         shared_ptr<Node> current = open.top();
         open.pop();
-        cout << "Current state: " << current->conditions.size() << endl;
+        // cout << "Current state: " << current->conditions.size() << endl;
 
         if (IsGoalReached(current->conditions, env->get_goal_conditions())){
             cout << "GOAL REACHED" << endl;
@@ -1056,7 +1071,7 @@ list<GroundedAction> planner(Env* env)
         }
 
         for (const Action& action : env->get_actions()){
-            cout << "Action: " << action.get_name() << endl;
+            // cout << "Action: " << action.get_name() << endl;
 
             for (const auto& perm : pncMap[action.get_args().size()]) {
 
@@ -1066,16 +1081,17 @@ list<GroundedAction> planner(Env* env)
                 Action act = updateActionWithSymbols(action, perm_list);  
 
                 if (ArePrecondSatisfied(act, current->conditions)){
-                    cout << "Preconditions satisfied" << endl;
+                    // cout << "Preconditions satisfied" << endl;
 
                     auto newConditions = applyEffect(act, current->conditions);
-                    cout << "Effects applied" << endl;
+                    // cout << "Effects applied" << endl;
 
                     if (NotInClosedList(newConditions, closed)){
-                        auto newCost = current->g + 1;
-                        auto newNode = make_shared<Node>(current, newConditions, newCost, act);
+                        auto new_g = current->g + 1;
+                        auto new_h = calcHeuristic(newConditions, env->get_goal_conditions());
+                        auto newNode = make_shared<Node>(current, newConditions, new_g, new_h, act);
                         open.push(newNode);
-                        cout << "New state added" << endl;
+                        // cout << "New state added" << endl;
                     }
                 }
             }
