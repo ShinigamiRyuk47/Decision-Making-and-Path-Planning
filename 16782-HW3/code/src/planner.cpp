@@ -1164,7 +1164,7 @@ list<GroundedAction> planner(Env* env)
                         // mode 1: A* algorithm (with goal conditions heuristic)
                         // mode 2: A* algorithm (with empty-delete-list effects heuristic)
                         // mode 3: A* algorithm (mode 1 and 2 combined)
-                        int mode = 3;
+                        int mode = 1;
 
                         if (IsInOpenList(newConditions, open)){
                             UpdateOpenList(make_shared<Node>(current, newConditions, current->g + 1, calcHeuristic(newConditions, env->get_goal_conditions(), mode, act), act), open);
