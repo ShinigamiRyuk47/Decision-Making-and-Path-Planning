@@ -1088,10 +1088,6 @@ list<GroundedAction> planner(Env* env)
                 cout << x << endl; 
             }
 
-           
-
-            // auto it = openListMap.find(successor.state_literals);
-
             if (openListMap.find(successor.state_literals) != openListMap.end()) {
                 auto existingNode = openListMap[successor.state_literals];
                 cout << "Present in Open" << endl; 
