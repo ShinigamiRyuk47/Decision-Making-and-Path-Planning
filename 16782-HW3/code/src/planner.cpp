@@ -997,15 +997,29 @@ bool NotInClosedList(const SetofGCond& conditions, const unordered_set<shared_pt
     return true;
 }
 
-double calcHeuristic(const SetofGCond& conditions, const SetofGCond& goal_conditions, int mode)
+bool IsInOpenList(const SetofGCond& conditions, const priority_queue<shared_ptr<Node>, vector<shared_ptr<Node>>, function<bool(shared_ptr<Node>, shared_ptr<Node>)>>& open) {
+    auto open_copy = open; // Make a copy of the priority queue to iterate through it
+    while (!open_copy.empty()) {
+        shared_ptr<Node> node = open_copy.top();
+        open_copy.pop();
+        if (node->conditions == conditions) {
+            return true;
+        }
+    }
+    return false;
+}
+
+double calcHeuristic(const SetofGCond& conditions, const SetofGCond& goal_conditions, int mode, const Action& action)
 {
-    // model 0: Dijkstra's algorithm
-    // model 1: A* algorithm
+    // mode 0: Dijkstra's algorithm
+    // mode 1: A* algorithm (with goal conditions heuristic)
+    // mode 2: A* algorithm (with empty-delete-list effects heuristic)
+    // mode 3: A* algorithm (mode 1 and 2 combined)
     
     int h = 0;
     if (mode == 0){
         return h;
-    } else{
+    } else if (mode == 1) {
         for (const GroundedCondition& goal : goal_conditions)
         {
             if (conditions.find(goal) == conditions.end())
@@ -1014,6 +1028,52 @@ double calcHeuristic(const SetofGCond& conditions, const SetofGCond& goal_condit
             }
         }
         return h;
+    } else if (mode == 2) {
+        // Penalize actions with delete effects if the "empty-delete-list" heuristic is enabled
+        for (const Condition& effect : action.get_effects()) {
+            if (!effect.get_truth()) { // Check for delete effects
+                h += 2;  // Increase the heuristic by a penalty factor of 1 for each delete effect
+            }
+        }
+        return h;
+    } else if (mode == 3){
+        for (const GroundedCondition& goal : goal_conditions)
+        {
+            if (conditions.find(goal) == conditions.end())
+            {
+                h++;
+            }
+        }
+        for (const Condition& effect : action.get_effects()) {
+            if (!effect.get_truth()) { // Check for delete effects
+                h += 2;  // Increase the heuristic by a penalty factor of 2 for each delete effect
+            }
+        }
+        return h;
+    }
+    else {
+        throw runtime_error("Invalid heuristic mode!");
+    }
+}
+
+void UpdateOpenList(const shared_ptr<Node>& newNode, priority_queue<shared_ptr<Node>, vector<shared_ptr<Node>>, function<bool(shared_ptr<Node>, shared_ptr<Node>)>>& open) {
+    vector<shared_ptr<Node>> temp;
+    while (!open.empty()) {
+        shared_ptr<Node> node = open.top();
+        open.pop();
+        if (node->conditions == newNode->conditions) {
+            if (newNode->g < node->g) {
+                node->g = newNode->g;
+                node->h = newNode->h;
+                node->f = newNode->f;
+                node->parent = newNode->parent;
+                node->action = newNode->action;
+            }
+        }
+        temp.push_back(node);
+    }
+    for (const auto& node : temp) {
+        open.push(node);
     }
 }
 
@@ -1040,6 +1100,7 @@ list<GroundedAction> planner(Env* env)
     //////////////////////////////////////////
 
     // Blocks World example (TODO: CHANGE THIS)
+    auto start = chrono::high_resolution_clock::now();
     list<GroundedAction> actions;
 
     // Create a state
@@ -1077,7 +1138,8 @@ list<GroundedAction> planner(Env* env)
         if (IsGoalReached(current->conditions, env->get_goal_conditions())){
             cout << "GOAL REACHED" << endl;
             cout << "Number of expanded states: " << closed.size() << endl;
-            return backTrack(current);;
+            actions =  backTrack(current);
+            break;
         }
 
         for (const Action& action : env->get_actions()){
@@ -1097,11 +1159,23 @@ list<GroundedAction> planner(Env* env)
                     // cout << "Effects applied" << endl;
 
                     if (NotInClosedList(newConditions, closed)){
-                        auto new_g = current->g + 1;
-                        auto new_h = calcHeuristic(newConditions, env->get_goal_conditions(), 0);
-                        auto newNode = make_shared<Node>(current, newConditions, new_g, new_h, act);
-                        open.push(newNode);
-                        // cout << "New state added" << endl;
+
+                        // mode 0: Dijkstra's algorithm
+                        // mode 1: A* algorithm (with goal conditions heuristic)
+                        // mode 2: A* algorithm (with empty-delete-list effects heuristic)
+                        // mode 3: A* algorithm (mode 1 and 2 combined)
+                        int mode = 3;
+
+                        if (IsInOpenList(newConditions, open)){
+                            UpdateOpenList(make_shared<Node>(current, newConditions, current->g + 1, calcHeuristic(newConditions, env->get_goal_conditions(), mode, act), act), open);
+                        } 
+                        else {
+                            auto new_g = current->g + 1;
+                            auto new_h = calcHeuristic(newConditions, env->get_goal_conditions(), mode, act);
+                            auto newNode = make_shared<Node>(current, newConditions, new_g, new_h, act);
+                            open.push(newNode);
+                            // cout << "New state added" << endl;
+                        }
                     }
                 }
             }
@@ -1113,6 +1187,16 @@ list<GroundedAction> planner(Env* env)
     // actions.push_back(GroundedAction("MoveToTable", { "A", "B" }));
     // actions.push_back(GroundedAction("Move", { "C", "Table", "A" }));
     // actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
+
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(end - start).count();
+    if (duration_sec > 0){
+        cout << "Time taken: " << duration_sec << " seconds" << endl;
+    }
+    else {
+        auto duration_ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
+        cout << "Time taken: " << duration_ms << " milliseconds" << endl;
+    }
 
     return actions;
 }
