@@ -1,0 +1,1 @@
+/usr/bin/c++ CMakeFiles/richa.dir/src/richa.cpp.o -o richa
