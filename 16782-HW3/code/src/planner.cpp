@@ -997,17 +997,24 @@ bool NotInClosedList(const SetofGCond& conditions, const unordered_set<shared_pt
     return true;
 }
 
-double calcHeuristic(const SetofGCond& conditions, const SetofGCond& goal_conditions)
+double calcHeuristic(const SetofGCond& conditions, const SetofGCond& goal_conditions, int mode)
 {
+    // model 0: Dijkstra's algorithm
+    // model 1: A* algorithm
+    
     int h = 0;
-    for (const GroundedCondition& goal : goal_conditions)
-    {
-        if (conditions.find(goal) == conditions.end())
+    if (mode == 0){
+        return h;
+    } else{
+        for (const GroundedCondition& goal : goal_conditions)
         {
-            h++;
+            if (conditions.find(goal) == conditions.end())
+            {
+                h++;
+            }
         }
+        return h;
     }
-    return h;
 }
 
 list<GroundedAction> backTrack(shared_ptr<Node> current) {
@@ -1020,6 +1027,9 @@ list<GroundedAction> backTrack(shared_ptr<Node> current) {
         actions.push_front(GroundedAction(temp->action.get_name(), temp->action.get_args()));
         temp = temp->parent;
     }
+
+    cout << "Number of actions: " << actions.size() << endl;
+
     return actions;
 }
 
@@ -1067,7 +1077,6 @@ list<GroundedAction> planner(Env* env)
         if (IsGoalReached(current->conditions, env->get_goal_conditions())){
             cout << "GOAL REACHED" << endl;
             cout << "Number of expanded states: " << closed.size() << endl;
-            cout << "Number of actions: " << actions.size() << endl;
             return backTrack(current);;
         }
 
@@ -1089,7 +1098,7 @@ list<GroundedAction> planner(Env* env)
 
                     if (NotInClosedList(newConditions, closed)){
                         auto new_g = current->g + 1;
-                        auto new_h = calcHeuristic(newConditions, env->get_goal_conditions());
+                        auto new_h = calcHeuristic(newConditions, env->get_goal_conditions(), 0);
                         auto newNode = make_shared<Node>(current, newConditions, new_g, new_h, act);
                         open.push(newNode);
                         // cout << "New state added" << endl;
