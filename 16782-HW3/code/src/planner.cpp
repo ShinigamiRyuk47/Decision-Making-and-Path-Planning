@@ -1030,7 +1030,6 @@ list<GroundedAction> planner(Env* env)
     //////////////////////////////////////////
 
     // Blocks World example (TODO: CHANGE THIS)
-    auto start = chrono::high_resolution_clock::now();
     list<GroundedAction> actions;
 
     // Create a state
@@ -1067,6 +1066,8 @@ list<GroundedAction> planner(Env* env)
 
         if (IsGoalReached(current->conditions, env->get_goal_conditions())){
             cout << "GOAL REACHED" << endl;
+            cout << "Number of expanded states: " << closed.size() << endl;
+            cout << "Number of actions: " << actions.size() << endl;
             return backTrack(current);;
         }
 
@@ -1103,10 +1104,6 @@ list<GroundedAction> planner(Env* env)
     // actions.push_back(GroundedAction("MoveToTable", { "A", "B" }));
     // actions.push_back(GroundedAction("Move", { "C", "Table", "A" }));
     // actions.push_back(GroundedAction("Move", { "B", "Table", "C" }));
-
-    auto end = chrono::high_resolution_clock::now();
-    chrono::duration<double> duration = end - start;
-    cout << "Execution time: " << duration.count() << " seconds" << endl;
 
     return actions;
 }
