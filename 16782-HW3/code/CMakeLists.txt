@@ -7,10 +7,6 @@ include_directories(include)
 
 add_executable(planner src/planner.cpp)
 
-add_executable(richa src/richa.cpp)
-
 target_compile_definitions(planner PRIVATE ENVS_DIR="${CMAKE_SOURCE_DIR}/envs")
-
-target_compile_definitions(richa PRIVATE ENVS_DIR="${CMAKE_SOURCE_DIR}/envs")
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)

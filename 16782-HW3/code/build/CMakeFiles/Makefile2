@@ -64,7 +64,6 @@ CMAKE_BINARY_DIR = "/home/aditya/Desktop/Path Planning/16782-HW3/code/build"
 
 # The main recursive "all" target.
 all: CMakeFiles/planner.dir/all
-all: CMakeFiles/richa.dir/all
 .PHONY : all
 
 # The main recursive "preinstall" target.
@@ -73,7 +72,6 @@ preinstall:
 
 # The main recursive "clean" target.
 clean: CMakeFiles/planner.dir/clean
-clean: CMakeFiles/richa.dir/clean
 .PHONY : clean
 
 #=============================================================================
@@ -101,32 +99,6 @@ planner: CMakeFiles/planner.dir/rule
 CMakeFiles/planner.dir/clean:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/planner.dir/build.make CMakeFiles/planner.dir/clean
 .PHONY : CMakeFiles/planner.dir/clean
-
-#=============================================================================
-# Target rules for target CMakeFiles/richa.dir
-
-# All Build rule for target.
-CMakeFiles/richa.dir/all:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/richa.dir/build.make CMakeFiles/richa.dir/depend
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/richa.dir/build.make CMakeFiles/richa.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir="/home/aditya/Desktop/Path Planning/16782-HW3/code/build/CMakeFiles" --progress-num=3,4 "Built target richa"
-.PHONY : CMakeFiles/richa.dir/all
-
-# Build rule for subdir invocation for target.
-CMakeFiles/richa.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start "/home/aditya/Desktop/Path Planning/16782-HW3/code/build/CMakeFiles" 2
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/richa.dir/all
-	$(CMAKE_COMMAND) -E cmake_progress_start "/home/aditya/Desktop/Path Planning/16782-HW3/code/build/CMakeFiles" 0
-.PHONY : CMakeFiles/richa.dir/rule
-
-# Convenience name for target.
-richa: CMakeFiles/richa.dir/rule
-.PHONY : richa
-
-# clean rule for target.
-CMakeFiles/richa.dir/clean:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/richa.dir/build.make CMakeFiles/richa.dir/clean
-.PHONY : CMakeFiles/richa.dir/clean
 
 #=============================================================================
 # Special targets to cleanup operation of make.

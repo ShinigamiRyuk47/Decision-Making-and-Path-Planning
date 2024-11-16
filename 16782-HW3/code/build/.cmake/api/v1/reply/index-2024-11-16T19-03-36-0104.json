@@ -4,7 +4,7 @@
 		"generator" : 
 		{
 			"multiConfig" : false,
-			"name" : "Unix Makefiles"
+			"name" : "Ninja"
 		},
 		"paths" : 
 		{
@@ -26,7 +26,7 @@
 	"objects" : 
 	[
 		{
-			"jsonFile" : "codemodel-v2-e717756ff9915b50d9da.json",
+			"jsonFile" : "codemodel-v2-e3ee32573c8ae7344f49.json",
 			"kind" : "codemodel",
 			"version" : 
 			{
@@ -35,7 +35,7 @@
 			}
 		},
 		{
-			"jsonFile" : "cache-v2-529464631280d18854fb.json",
+			"jsonFile" : "cache-v2-34c49308432dcfc96eff.json",
 			"kind" : "cache",
 			"version" : 
 			{
@@ -44,7 +44,7 @@
 			}
 		},
 		{
-			"jsonFile" : "cmakeFiles-v1-02345a1d92d3c1ae6e54.json",
+			"jsonFile" : "cmakeFiles-v1-a409c6bed8da272b4621.json",
 			"kind" : "cmakeFiles",
 			"version" : 
 			{
@@ -53,7 +53,7 @@
 			}
 		},
 		{
-			"jsonFile" : "toolchains-v1-d37530156d1fc1d1b91b.json",
+			"jsonFile" : "toolchains-v1-5efb782f2ae3a1863cf9.json",
 			"kind" : "toolchains",
 			"version" : 
 			{
@@ -90,7 +90,7 @@
 				"responses" : 
 				[
 					{
-						"jsonFile" : "cache-v2-529464631280d18854fb.json",
+						"jsonFile" : "cache-v2-34c49308432dcfc96eff.json",
 						"kind" : "cache",
 						"version" : 
 						{
@@ -99,7 +99,7 @@
 						}
 					},
 					{
-						"jsonFile" : "codemodel-v2-e717756ff9915b50d9da.json",
+						"jsonFile" : "codemodel-v2-e3ee32573c8ae7344f49.json",
 						"kind" : "codemodel",
 						"version" : 
 						{
@@ -108,7 +108,7 @@
 						}
 					},
 					{
-						"jsonFile" : "toolchains-v1-d37530156d1fc1d1b91b.json",
+						"jsonFile" : "toolchains-v1-5efb782f2ae3a1863cf9.json",
 						"kind" : "toolchains",
 						"version" : 
 						{
@@ -117,7 +117,7 @@
 						}
 					},
 					{
-						"jsonFile" : "cmakeFiles-v1-02345a1d92d3c1ae6e54.json",
+						"jsonFile" : "cmakeFiles-v1-a409c6bed8da272b4621.json",
 						"kind" : "cmakeFiles",
 						"version" : 
 						{

@@ -129,19 +129,6 @@ planner/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/planner.dir/build.make CMakeFiles/planner.dir/build
 .PHONY : planner/fast
 
-#=============================================================================
-# Target rules for targets named richa
-
-# Build rule for target.
-richa: cmake_check_build_system
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 richa
-.PHONY : richa
-
-# fast build rule for target.
-richa/fast:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/richa.dir/build.make CMakeFiles/richa.dir/build
-.PHONY : richa/fast
-
 src/planner.o: src/planner.cpp.o
 .PHONY : src/planner.o
 
@@ -166,30 +153,6 @@ src/planner.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/planner.dir/build.make CMakeFiles/planner.dir/src/planner.cpp.s
 .PHONY : src/planner.cpp.s
 
-src/richa.o: src/richa.cpp.o
-.PHONY : src/richa.o
-
-# target to build an object file
-src/richa.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/richa.dir/build.make CMakeFiles/richa.dir/src/richa.cpp.o
-.PHONY : src/richa.cpp.o
-
-src/richa.i: src/richa.cpp.i
-.PHONY : src/richa.i
-
-# target to preprocess a source file
-src/richa.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/richa.dir/build.make CMakeFiles/richa.dir/src/richa.cpp.i
-.PHONY : src/richa.cpp.i
-
-src/richa.s: src/richa.cpp.s
-.PHONY : src/richa.s
-
-# target to generate assembly for a file
-src/richa.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/richa.dir/build.make CMakeFiles/richa.dir/src/richa.cpp.s
-.PHONY : src/richa.cpp.s
-
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -199,13 +162,9 @@ help:
 	@echo "... edit_cache"
 	@echo "... rebuild_cache"
 	@echo "... planner"
-	@echo "... richa"
 	@echo "... src/planner.o"
 	@echo "... src/planner.i"
 	@echo "... src/planner.s"
-	@echo "... src/richa.o"
-	@echo "... src/richa.i"
-	@echo "... src/richa.s"
 .PHONY : help
 
 

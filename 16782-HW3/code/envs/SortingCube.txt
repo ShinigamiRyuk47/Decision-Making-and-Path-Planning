@@ -1,0 +1,12 @@
+Symbols: S, R, C, SC, Table, SortingCube
+Initial conditions: NotTable(S), NotTable(R), NotTable(C), NotTable(SC), On(S, Table), On(R, Table), On(C, Table), On(SC, Table), NotTable(SortingCube), NotSortingCube(Table), Clear(S), Clear(R), Clear(C), Clear(SC)
+Goal conditions: On(B0,B1), On(B1,B3), On(T1,B0)
+
+Actions:
+        MoveToTable(x,y)
+        Preconditions: On(x,y), Clear(x), NotTable(x), NotTable(y), Block(y)
+        Effects: On(x,Table), Clear(y), !On(x,y)
+
+        Move(x,y,z)
+        Preconditions: On(x,y), Block(z), Clear(z), Clear(x), NotTable(x), NotTable(z)
+        Effects: Clear(y), On(x,z), !Clear(z), !On(x,y)
