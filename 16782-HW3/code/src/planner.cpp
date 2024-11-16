@@ -1174,7 +1174,8 @@ list<GroundedAction> planner(Env* env)
                             auto new_h = calcHeuristic(newConditions, env->get_goal_conditions(), mode, act);
                             auto newNode = make_shared<Node>(current, newConditions, new_g, new_h, act);
                             open.push(newNode);
-                            // cout << "New state added" << endl;
+                            cout << "New state added" << endl;
+                            printGConditions(newNode->conditions);
                         }
                     }
                 }

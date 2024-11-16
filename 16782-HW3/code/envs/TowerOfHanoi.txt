@@ -1,12 +1,21 @@
 Symbols: D1, D2, D3, Peg1, Peg2, Peg3
-Initial conditions:  OnPeg(D1, Peg1), OnDisk(D2, D1), OnDisk(D3, D2), Peg(Peg1), Peg(Peg2), Peg(Peg3), Disk(D1), Disk(D2), Disk(D3), Clear(Peg2), Clear(Peg3), Clear(D3)
-Goal conditions: OnPeg(D1, Peg3), OnDisk(D2, D1), OnDisk(D3, D2)
+Initial conditions:  On(D1, Peg1), On(D2, D1), On(D3, D2), Peg(Peg1), Peg(Peg2), Peg(Peg3), Disk(D1), Disk(D2), Disk(D3), Clear(Peg2), Clear(Peg3), Clear(D3)
+Goal conditions: On(D1, Peg3), On(D2, D1), On(D3, D2)
 
 Actions:
-    MoveToPeg(x, y)
-    Preconditions: Clear(x), Disk(x), Peg(y), Clear(y)
-    Effects: OnPeg(x, y), !Clear(y)
+    MoveFromPegToPeg(x, y, z)
+    Preconditions: Clear(x), Disk(x), Peg(y), Peg(z), Clear(z), On(x,y)    
+    Effects: On(x, z), !On(x, y), !Clear(z), Clear(y)
 
-    MoveToDisk(x, y)
-    Preconditions: Clear(x), Clear(y), Disk(x), Disk(y)
-    Effects: OnDisk(x, y), !Clear(y)
+    MoveFromPegToDisk(x, y, z)
+    Preconditions: Clear(x), Disk(x), Peg(y), Disk(z), Clear(z), On(x,y)    
+    Effects: On(x, z), !On(x, y), !Clear(z), Clear(y)
+
+    MoveFromDiskToDisk(x, y, z)
+    Preconditions: Clear(x), Disk(x), Disk(y), Disk(z), Clear(z), On(x,y)    
+    Effects: On(x, z), !On(x, y), !Clear(z), Clear(y)
+
+    MoveFromDiskTopeg(x, y, z)
+    Preconditions: Clear(x), Disk(x), Disk(y), Peg(z), Clear(z), On(x,y)    
+    Effects: On(x, z), !On(x, y), !Clear(z), Clear(y)
+
