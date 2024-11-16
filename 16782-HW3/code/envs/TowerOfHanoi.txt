@@ -1,6 +1,6 @@
-Symbols: D1, D2, Peg1, Peg2
-Initial conditions: On(D1, Peg1), On(D2, D1), Clear(D2), Peg(Peg1), Peg(Peg2), Disk(D1), Disk(D2)
-Goal conditions: On(D1, Peg2), On(D2, D1)
+Symbols: D1, D2, D3, Peg1, Peg2, Peg3
+Initial conditions: On(D1, Peg1), On(D2, D1), On(D3, D2), Clear(D3), Peg(Peg1), Peg(Peg2), Peg(Peg3), Disk(D1), Disk(D2), Disk(D3)
+Goal conditions: On(D1, Peg3), On(D2, D1), On(D3, D2)
 
 Actions:
     MoveToPeg(x, y)
