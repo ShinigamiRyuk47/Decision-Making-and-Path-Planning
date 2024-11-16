@@ -11,6 +11,7 @@
 #include <queue>
 #include <functional>
 #include <memory>
+#include <chrono>
 
 
 #define SYMBOLS 0
@@ -994,6 +995,7 @@ list<GroundedAction> planner(Env* env)
     //////////////////////////////////////////
     ///// TODO: INSERT YOUR PLANNER HERE /////
     //////////////////////////////////////////
+    auto st = chrono::high_resolution_clock::now();
     list<GroundedAction> actions;
 
     //priority_queue<State, vector<State>, greater<State>> openList; 
@@ -1128,6 +1130,15 @@ list<GroundedAction> planner(Env* env)
         
     // cout << "Goal not reachable from initial state." << endl;
     // return {};
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(end - st).count();
+    if (duration_sec > 0){
+        cout << "Time taken: " << duration_sec << " seconds" << endl;
+    }
+    else {
+        auto duration_ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - st).count();
+        cout << "Time taken: " << duration_ms << " milliseconds" << endl;
+    }
 
     return actions;
 }
