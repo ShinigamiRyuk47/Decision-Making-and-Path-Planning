@@ -1,0 +1,16 @@
+Symbols: D1, D2, D3, D4, D5, Peg1, Peg2, Peg3, Peg4, Peg5
+Initial conditions: On(D1, Peg1), On(D2, D1), On(D3, D2), On(D4, D3), On(D5, D4), Clear(D5), Peg(Peg1), Peg(Peg2), Peg(Peg3), Peg(Peg4), Peg(Peg5), Disk(D1), Disk(D2), Disk(D3), Disk(D4), Disk(D5)
+Goal conditions: On(D1, Peg5), On(D2, D1), On(D3, D2), On(D4, D3), On(D5, D4)
+
+Actions:
+    MoveToPeg(x, y)
+    Preconditions: On(x, y), Clear(x), Disk(x), Peg(y), NotHeavy(x)
+    Effects: On(x, y), Clear(y), !On(x, y)
+
+    Move(x, y, z)
+    Preconditions: On(x, y), Clear(x), Clear(z), Disk(x), Disk(y), Peg(z), NotHeavy(x)
+    Effects: On(x, z), Clear(y), !Clear(z), !On(x, y)
+
+    MoveHeavy(x, y, z)
+    Preconditions: On(x, y), Clear(x), Clear(z), Disk(x), Disk(y), Peg(z), Heavy(x)
+    Effects: On(x, z), Clear(y), !Clear(z), !On(x, y)
