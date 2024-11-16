@@ -1,8 +1,0 @@
-[
-{
-  "directory": "/home/aditya/Desktop/Path Planning/16782-HW3/code/build",
-  "command": "/usr/bin/g++ -DENVS_DIR=\"\\\"/home/aditya/Desktop/Path Planning/16782-HW3/code/envs\\\"\" -I\"/home/aditya/Desktop/Path Planning/16782-HW3/code/include\" -g -std=gnu++14 -o CMakeFiles/planner.dir/src/planner.cpp.o -c \"/home/aditya/Desktop/Path Planning/16782-HW3/code/src/planner.cpp\"",
-  "file": "/home/aditya/Desktop/Path Planning/16782-HW3/code/src/planner.cpp",
-  "output": "CMakeFiles/planner.dir/src/planner.cpp.o"
-}
-]

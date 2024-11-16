@@ -1198,6 +1198,11 @@ list<GroundedAction> planner(Env* env)
         cout << "Time taken: " << duration_ms << " milliseconds" << endl;
     }
 
+
+    if (actions.empty()){
+        cout << "No plan found!" << endl;
+        return {};
+    }
     return actions;
 }
 
